@@ -180,11 +180,13 @@ Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài l
 | UltraRAM   | không có  | —               |
 | RAM        | 512 MB    | 1/8             |
 
-- Đã kiểm tra 31/12/2026: cắm USB vào laptop, đọc qua JTAG ra đúng mã chip (FPGA `23727093` = XC7Z020, ARM `4ba00477`). Chưa có thẻ nhớ nên chưa chạy PYNQ.
+- Đã kiểm tra 31/12/2026: cắm USB vào laptop, đọc qua JTAG ra đúng mã chip (FPGA `23727093` = XC7Z020, ARM `4ba00477`). Cùng ngày đã ghi PYNQ 3.1.1 vào thẻ microSD 32 GB, board khởi động được, cấp điện bằng cáp USB.
+- **HDMI OUT đã chạy** (31/12/2026): `pynq/thu_hdmi.ipynb` xuất hình 1280×720, người dùng xác nhận thấy đủ 4 cột màu và dòng chữ.
+- Cách mở: cắm dây mạng từ board vào cục mạng, xem địa chỉ bằng `ip -br addr` qua cổng nối tiếp (COM, 115200), rồi vào `http://<địa chỉ board>:9090` trên trình duyệt. Tắt board bằng `sudo shutdown now` trước khi gạt công tắc.
 - **Không dùng DPU:** AMD đã ngừng hỗ trợ Zynq-7000 từ Vitis AI 1.4. CNN chạy trên ARM (chậm) hoặc trên laptop.
 - Khối ORB + so khớp cỡ eSLAM (56.954 LUT) không vừa board này.
 - [Đề xuất] Dùng để học, theo thứ tự:
-  1. Cài PYNQ lên thẻ nhớ, chạy các notebook mẫu (có sẵn mẫu tìm mặt bằng webcam USB).
+  1. Cài PYNQ lên thẻ nhớ (đã xong), chạy các notebook mẫu (có sẵn mẫu tìm mặt bằng webcam USB).
   2. Ở bước C: đưa khối **đổi ảnh xám + làm mờ** viết bằng HLS lên FPGA, gọi từ Python, so với bản chạy trên ARM.
   3. Thử thêm khối đổi cỡ ảnh, rồi FAST nếu còn chỗ.
 - Code HLS viết cho board này dùng lại được trên KV260, nhưng phải tổng hợp lại và đo lại. Số đo tốc độ trên PYNQ-Z1 không đại diện cho KV260.
