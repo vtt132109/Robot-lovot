@@ -4,9 +4,21 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 
 **Giai đoạn hiện tại: vọc vạch [Chốt].** Chỉ cần chạy được là được. Chưa so sánh, chưa cần đạt chỉ số nào, chưa làm paper. Việc đo đạc nằm ở mục "Để sau"; đừng tự kéo vào lúc này.
 
-**Bước 1A, việc 1 đã xong** (`python/tim_mat.py`): người dùng đã thử webcam thật, nhận ra mặt. Kế tiếp là việc 2, chỉ làm khi người dùng bảo.
+**Bước 1A, việc 1 và 2 đã xong.** Kế tiếp là việc 3, chỉ làm khi người dùng bảo.
 
-Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 cần bản này, không dùng bản `2023mar`). Chạy: `.venv\Scripts\python.exe python\tim_mat.py`.
+- Việc 1 (`python/tim_mat.py`): người dùng đã thử webcam thật, nhận ra mặt.
+- Việc 2 (`python/so_mat.py`): thử 6 ảnh của 3 người, cùng người 0,437–0,843, khác người cao nhất 0,329. Ít ảnh quá nên chưa đủ để chỉnh ngưỡng. Điểm 0,437 là do một ảnh chụp nghiêng và tối.
+
+Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` hoặc `python\so_mat.py`.
+
+Ảnh thử việc 2 (NASA, phạm vi công cộng, để trong `data/anh-thu/`), lấy từ Wikimedia Commons, bề ngang 960:
+
+- `collins_1.jpg`: Eileen Collins, early NASA portrait.jpg
+- `collins_2.jpg`: Commander Eileen Collins - GPN-2000-001177.jpg
+- `jemison_1.jpg`: Mae Jemison - Official portrait of 1987 astronaut candidate.jpg
+- `jemison_2.jpg`: Mae Carol Jemison.jpg
+- `ride_1.jpg`: Sally Ride (1984).jpg
+- `ride_2.jpg`: Ride on the Flight Deck - GPN-2000-001083.jpg
 
 Ghi chú 33 bài báo: `data/papers/TOM-TAT.md` (chỉ có trên máy, không commit). Mã như "S02 tr. 9" bên dưới là bài và trang trong file đó.
 
