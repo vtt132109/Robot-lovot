@@ -1,6 +1,6 @@
 # Robot nhận diện người thân + SLAM
 
-Dự án **để học**.
+Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (cuộc trò chuyện gốc) và `docs/ghi-chep.jpg` (ảnh vở). Nếu khác nhau thì file này đúng.
 
 **Đang ở bước 1A:** viết nhận diện khuôn mặt bằng Python, chưa có code.
 
