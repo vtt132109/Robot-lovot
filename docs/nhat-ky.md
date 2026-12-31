@@ -33,9 +33,19 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Lấy 5 vận động viên trong bộ ảnh công khai LFW, mỗi người 10 ảnh, đóng vai người thân.
    - Mỗi ảnh thành 128 con số, lấy trung bình thành một dãy cho mỗi người.
 8. **Việc 4: gọi tên hoặc báo "người lạ"** (`python/nhan_dien.py`)
-   - Đọc ảnh trong thư mục hoặc webcam. Đã thử với ảnh và webcam thật: đưa ảnh trên điện thoại trước webcam, máy nhận ra.
+   - Đọc ảnh trong thư mục hoặc webcam. Đã thử với ảnh và webcam thật: đưa ảnh trên điện thoại trước webcam thì máy nhận ra, tự đứng trước webcam thì máy báo đúng "người lạ".
+   - Ý tưởng cho robot sau này: tự chụp khi nhìn rõ mặt rồi tự ghi nhớ. Đã ghi vào plan, chưa làm.
    - Ngưỡng 0,363: đúng 25/25 ảnh người quen, nhưng nhầm 2/20 người lạ. Nâng lên 0,5.
    - Thử lại bằng ảnh chưa dùng lần nào, ngưỡng 0,5: đúng tên 115/119 ảnh (4 ảnh còn lại báo "người lạ"), nhầm 0/300 người lạ.
+9. **Tìm hiểu robot LOVOT** (`docs/nghien-cuu-lovot.md`)
+   - Đọc blog kỹ thuật và trang chính hãng: cách nhớ mặt, làm bản đồ, mạch điều khiển, hành vi.
+   - Đáng chú ý: LOVOT nối camera và IMU vào cùng một FPGA để đồng bộ thời gian, hợp với hướng KV260.
+   - Thầy muốn làm một con giống LOVOT chạy trên KV260. Đã chốt: giống về chức năng, trước mắt cần phần nhận người và phần tự đi, dùng camera + IMU trước. Không có hạn; khung và động cơ được cấp sau.
+10. **Việc 5: tự nhớ người mới** (`python/tu_nho.py`)
+    - Bấm phím `n` (thay cho chạm vào robot), máy đợi mặt đủ to, đủ nét, đủ sáng, nhìn thẳng rồi lấy 5 mẫu và hỏi tên.
+    - Chỉ lưu dãy số, không lưu ảnh. Có lệnh xóa một người.
+    - Đã thử bằng webcam giả lập với ảnh công khai: nhớ và gọi lại đúng tên; hình nhòe, hình tối, người khác chen vào thì không lấy mẫu.
+    - Đã thử webcam thật: máy nhớ rồi gọi đúng tên. Lần đầu hình bị đứng vì chờ gõ tên ở cửa sổ lệnh, đã sửa thành gõ tên ngay trên cửa sổ hình.
 
 ### Vướng mắc và cách xử lý
 
@@ -62,4 +72,4 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 - Model YuNet, SFace, bộ ảnh LFW, hệ PYNQ và bài mẫu HDMI là đồ có sẵn, không phải tự làm.
 - Code và phần dò lỗi có Claude hỗ trợ.
 - Ảnh chụp các bước HDMI: `data/chup-hdmi-in/` (chỉ có trên máy).
-- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`, `27ca9d5`.
+- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`, `27ca9d5`, `38308f9`.

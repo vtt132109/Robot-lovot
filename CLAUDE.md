@@ -10,9 +10,10 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 - Việc 2 (`python/so_mat.py`): thử 6 ảnh của 3 người, cùng người 0,437–0,843, khác người cao nhất 0,329. Ít ảnh quá nên chưa đủ để chỉnh ngưỡng. Điểm 0,437 là do một ảnh chụp nghiêng và tối.
 - Việc 3 (`python/dang_ky.py`): đăng ký 5 người của bộ LFW, mỗi người 10 ảnh, lưu dãy trung bình vào `data/nguoi-than.npz`.
 - Việc 4 (`python/nhan_dien.py`): so với 5 người, dưới ngưỡng thì báo "người lạ". Ngưỡng gọi tên là **0,5** (`NGUONG_GOI_TEN`), vì 0,363 làm vài người lạ bị gọi nhầm. Thử trên ảnh chưa dùng: đúng tên 115/119, không gọi sai tên ai, nhầm 0/300 người lạ. Điểm yếu: **người nhà giống nhau** (chị ruột của một người đã đăng ký được 0,47–0,51, sát ngưỡng), cần nhớ khi dùng cho gia đình thật.
-  - Người dùng đã chạy webcam thật: tìm được mặt trên màn hình điện thoại, nhưng ảnh Serena Williams chụp nhiều năm sau ảnh đăng ký chỉ được 0,29 nên ra "người lạ". Thử lại theo hướng dẫn dùng ảnh cùng thời thì người dùng báo đã nhận ra. Thử tên nên dùng ảnh khoảng 2000–2006. Với gia đình thật: đăng ký bằng ảnh mới, chụp bằng chính camera của robot. Không hạ ngưỡng để chữa lỗi này.
+  - Người dùng đã chạy webcam thật: tìm được mặt trên màn hình điện thoại, nhưng ảnh Serena Williams chụp nhiều năm sau ảnh đăng ký chỉ được 0,29 nên ra "người lạ". Thử lại theo hướng dẫn dùng ảnh cùng thời thì người dùng báo đã nhận ra. Người dùng tự đứng trước webcam thì ra đúng "người lạ". Thử tên nên dùng ảnh khoảng 2000–2006. Với gia đình thật: đăng ký bằng ảnh mới, chụp bằng chính camera của robot. Không hạ ngưỡng để chữa lỗi này.
+- Việc 5 (`python/tu_nho.py`): bấm `n` để nhớ người trước webcam, máy đợi mặt đủ rõ, lấy 5 mẫu rồi hỏi tên. Lưu 5 dãy số mỗi lần nhớ vào `data/da-nho.npz`, **không lưu ảnh** (đổi mạng thì phải nhớ lại từ đầu). Xóa: `python\tu_nho.py xoa Ten`. Người dùng đã thử webcam thật: máy nhớ rồi gọi đúng tên. Lưu 5 dãy số và lấy dãy giống nhất, ngưỡng 0,5: đúng 164/169, nhầm 0/300 người lạ, ngang với một dãy trung bình (166/169). Chưa làm: tự thêm mẫu cho người quen, giới hạn 20 mẫu mỗi người.
 
-Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`).
+Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
 Ảnh thử việc 2 (NASA, phạm vi công cộng, để trong `data/anh-thu/`), lấy từ Wikimedia Commons, bề ngang 960:
 
@@ -30,9 +31,39 @@ Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe 
 
 Ghi chú 33 bài báo: `data/papers/TOM-TAT.md` (chỉ có trên máy, không commit). Mã như "S02 tr. 9" bên dưới là bài và trang trong file đó.
 
+**[Chốt, 31/12/2026] Thầy muốn làm một con robot giống LOVOT, chạy trên KV260.** Cách LOVOT hoạt động: `docs/nghien-cuu-lovot.md`. Phạm vi: xem mục "Làm giống LOVOT trên KV260".
+
 Mục tiêu: robot chạy lòng vòng, nhận ra 4–5 người thân, báo "người lạ" với người khác, và tự biết vị trí bằng camera + IMU.
 
 Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuất]** = chưa được xác nhận, sửa được.
+
+## Làm giống LOVOT trên KV260
+
+[Chốt] theo người dùng, 31/12/2026:
+
+- Giống về **chức năng**, không cần giống hình dáng.
+- Bắt buộc trước mắt: **mức 1 (nhận người)** và **mức 2 (tự đi)**. Mức 3 để sau.
+- Cảm biến: bắt đầu với **camera + IMU**. Camera đo khoảng cách để sau, chưa cần.
+- Không có hạn. Khung và động cơ sẽ được cấp sau.
+
+| Mức | Chức năng | Làm trên KV260 thế nào [Đề xuất] |
+| --- | --- | --- |
+| 1 | Tìm mặt, nhận người quen, báo người lạ | DPU chạy mạng, ARM so dãy số. Bản Python đã xong |
+| 1 | Tự nhớ người mới, mỗi người vài dãy số | ARM. Chưa có cảm biến chạm thì dùng phím bấm thay |
+| 2 | Camera và IMU đo cùng lúc | Khối FPGA tự viết |
+| 2 | Tự biết vị trí, làm bản đồ | FPGA tìm điểm đặc trưng, ARM chạy EKF |
+| 2 | Đi lại, tránh vật cản, tự về chỗ sạc | Chờ có khung và động cơ; vi điều khiển riêng lái động cơ |
+| 3 | Mắt màn hình, tiếng kêu, phản ứng khi được chạm | Để sau |
+
+Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
+
+1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
+2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
+3. Đưa phần khuôn mặt qua SystemC rồi C.
+4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
+
+- **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
+- **Rủi ro khi chỉ có camera + IMU:** định vị kém khi tối hoặc nhìn tường trơn, và khó thấy vật cản như kính hay chân ghế mảnh. Vì vậy vẫn cần cảm biến khoảng cách rẻ tiền để tránh va chạm (mục Cảm biến).
 
 ## Cách làm việc
 
@@ -81,6 +112,16 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 
 - Tự viết khối đổi cỡ, đổi màu ảnh, khớp với OpenCV.
 - Lưu dữ liệu mẫu vào/ra và thời gian chạy của từng khối.
+
+**Khi thành robot: tự chụp và tự ghi nhớ khuôn mặt**
+
+[Chốt] Robot tự chụp khi nhìn rõ mặt, rồi tự ghi nhớ người đó. Các chi tiết bên dưới là [Đề xuất]:
+
+- **Nhìn rõ** nghĩa là: mặt đủ to, không mờ, đủ sáng, nhìn gần thẳng, và rõ liên tục vài khung hình.
+- **Người mới:** gom 5–10 ảnh ở các góc hơi khác nhau, tính embedding trung bình như việc 3. Máy không tự biết tên, nên robot hỏi tên và xin phép; không đồng ý hoặc không trả lời thì xóa ảnh.
+- **Người quen:** chỉ thêm ảnh mới khi điểm giống rất cao (cao hơn hẳn ngưỡng gọi tên), để theo kịp thay đổi theo thời gian mà không học nhầm mặt người khác. Luôn giữ lại ảnh đăng ký gốc.
+- Tối đa 20 ảnh mỗi người, đầy thì bỏ bớt ảnh cũ do robot tự thêm. Phải có cách xóa một người.
+- Ảnh và embedding chỉ nằm trên robot (xem mục Riêng tư).
 
 **Khi cần so sánh hoặc viết báo cáo:**
 
@@ -246,9 +287,9 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 ## Chưa chốt
 
 - Server của thầy (mượn lúc nào cũng được): loại GPU, bộ nhớ GPU, ổ cứng trống, hệ điều hành.
-- Hạn nộp hoặc demo, nếu có.
+- Khi nào có KV260, khung và động cơ (hạn nộp: không có).
 - Bộ ảnh để train: chưa kiểm tra nguồn tải và điều kiện sử dụng.
 - Cảm biến cho SLAM: chốt khi bắt đầu 1B. Một camera + IMU khó khởi tạo khi robot chạy chậm trên sàn phẳng, tác giả ORB-SLAM3 khuyên dùng camera đôi (B6 tr. 16); thêm encoder bánh xe cũng là một lựa chọn.
-- Khung robot, vi điều khiển: chưa cần cho phần khuôn mặt.
+- Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
 - Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8.
 - "Fessi file" trong ghi chép gốc: tạm hiểu là _feasible_ (tính khả thi).

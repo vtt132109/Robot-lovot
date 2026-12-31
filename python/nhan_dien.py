@@ -12,28 +12,42 @@ import numpy as np
 
 from dang_ky import FILE_DANG_KY
 from so_mat import dien_tich, do_giong, mat_thanh_day_so, tao_bo_doi_so
-from tim_mat import XANH_LA, chay_webcam, tao_bo_tim_mat, tim_mat
+from tim_mat import THU_MUC_DU_AN, XANH_LA, chay_webcam, tao_bo_tim_mat, tim_mat
 
 
 # Giống từ mức này trở lên mới gọi tên. Cao hơn ngưỡng 0.363 của việc 2, vì với 0.363
 # thì vài người lạ bị gọi nhầm tên. Tăng lên: ít nhầm hơn, nhưng dễ không nhận ra người quen.
 NGUONG_GOI_TEN = 0.5
 
+# Những người được nhớ qua webcam (việc 5). Để riêng, vì dang_ky.py ghi đè file của nó.
+FILE_DA_NHO = THU_MUC_DU_AN / "data" / "da-nho.npz"
+
 NGUOI_LA = "nguoi la"  # OpenCV không ghi được chữ có dấu lên hình
 DO = (0, 0, 255)       # màu đỏ, theo thứ tự (xanh dương, xanh lá, đỏ)
 SO_MAT_TOI_DA = 2      # mỗi hình chỉ nhận diện 2 mặt to nhất, theo plan
 
 
+def doc_file(file):
+    """Đọc một file .npz: danh sách tên và danh sách dãy số. Chưa có file thì cả hai rỗng."""
+    if not file.exists():
+        return [], []
+    # "with": đọc xong thì tự đóng file, nhờ vậy lát nữa còn ghi đè lên được.
+    with np.load(file) as du_lieu:
+        return list(du_lieu["ten"]), list(du_lieu["day_so"])
+
+
 def doc_dang_ky():
-    """Đọc kết quả của việc 3: danh sách tên và dãy số của từng người."""
-    if not FILE_DANG_KY.exists():
-        sys.exit("Chưa đăng ký ai. Chạy python\\dang_ky.py trước.")
-    du_lieu = np.load(FILE_DANG_KY)
-    return du_lieu["ten"], du_lieu["day_so"]
+    """Gộp người đăng ký bằng ảnh (việc 3) với người đã nhớ qua webcam (việc 5)."""
+    # Một tên có thể xuất hiện nhiều lần, mỗi lần kèm một dãy số khác nhau.
+    ten_a, day_a = doc_file(FILE_DANG_KY)
+    ten_b, day_b = doc_file(FILE_DA_NHO)
+    return ten_a + ten_b, day_a + day_b
 
 
 def doan_ten(day_so, ten_nguoi, day_so_nguoi):
     """So với mọi người đã đăng ký. Trả về (tên hoặc "nguoi la", điểm cao nhất)."""
+    if len(ten_nguoi) == 0:  # chưa biết ai thì ai cũng là người lạ
+        return NGUOI_LA, 0.0
     diem = [do_giong(day_so, mau) for mau in day_so_nguoi]
     vi_tri = int(np.argmax(diem))  # argmax: vị trí của số lớn nhất
 
@@ -89,6 +103,8 @@ def thu_thu_muc(nhan_dien, thu_muc):
 
 
 def main():
+    if not doc_dang_ky()[0]:  # [0] là danh sách tên
+        sys.exit("Chưa biết ai. Chạy python\\dang_ky.py hoặc python\\tu_nho.py trước.")
     nhan_dien = tao_ham_nhan_dien()
 
     # sys.argv là những gì gõ sau chữ python. Số 0 là tên file này, số 1 là thư mục ảnh.

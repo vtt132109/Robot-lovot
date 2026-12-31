@@ -79,11 +79,13 @@ def ve_khung(anh, cac_mat):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, XANH_LA, 2)
 
 
-def chay_webcam(tieu_de, xu_ly):
+def chay_webcam(tieu_de, xu_ly, khi_bam_phim=None):
     """Lấy hình từ webcam liên tục, đưa từng tấm cho hàm xu_ly vẽ thêm rồi hiện lên.
 
     xu_ly là một hàm được đưa vào như đầu vào bình thường: việc 1 đưa hàm vẽ khung,
     việc 4 đưa hàm ghi tên. Nhờ vậy phần webcam chỉ phải viết một lần.
+    khi_bam_phim cũng là một hàm, nhận mã phím vừa bấm. Không cần thì bỏ qua (None).
+    Hàm đó trả về True nghĩa là đã dùng phím này rồi, kể cả phím q (lúc đang gõ tên).
     """
     # Số 0 là webcam đầu tiên của máy. CAP_DSHOW là cách mở webcam trên Windows.
     webcam = cv2.VideoCapture(0, cv2.CAP_DSHOW)
@@ -106,7 +108,11 @@ def chay_webcam(tieu_de, xu_ly):
 
             # Chờ 1 phần nghìn giây xem có nhấn phím không.
             # ord("q") là mã số của phím q. break là thoát khỏi vòng lặp.
-            if cv2.waitKey(1) == ord("q"):
+            phim = cv2.waitKey(1)
+            # Không bấm gì thì waitKey trả về -1.
+            if khi_bam_phim is not None and phim != -1 and khi_bam_phim(phim):
+                continue  # quay lại đầu vòng lặp, lấy hình kế tiếp
+            if phim == ord("q"):
                 break
     finally:
         webcam.release()         # tắt webcam
