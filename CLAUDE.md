@@ -4,7 +4,9 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 
 **Giai đoạn hiện tại: vọc vạch [Chốt].** Chỉ cần chạy được là được. Chưa so sánh, chưa cần đạt chỉ số nào, chưa làm paper. Việc đo đạc nằm ở mục "Để sau"; đừng tự kéo vào lúc này.
 
-**Đang làm plan, chưa có code.** Bước kế tiếp là 1A: nhận diện khuôn mặt bằng Python. Chỉ cài đặt, tải model, viết hoặc chạy code khi người dùng bảo bắt đầu.
+**Bước 1A, việc 1 đã xong** (`python/tim_mat.py`): người dùng đã thử webcam thật, nhận ra mặt. Kế tiếp là việc 2, chỉ làm khi người dùng bảo.
+
+Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 cần bản này, không dùng bản `2023mar`). Chạy: `.venv\Scripts\python.exe python\tim_mat.py`.
 
 Ghi chú 33 bài báo: `data/papers/TOM-TAT.md` (chỉ có trên máy, không commit). Mã như "S02 tr. 9" bên dưới là bài và trang trong file đó.
 
@@ -166,6 +168,7 @@ Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài l
 | UltraRAM   | không có  | —               |
 | RAM        | 512 MB    | 1/8             |
 
+- Đã kiểm tra 31/12/2026: cắm USB vào laptop, đọc qua JTAG ra đúng mã chip (FPGA `23727093` = XC7Z020, ARM `4ba00477`). Chưa có thẻ nhớ nên chưa chạy PYNQ.
 - **Không dùng DPU:** AMD đã ngừng hỗ trợ Zynq-7000 từ Vitis AI 1.4. CNN chạy trên ARM (chậm) hoặc trên laptop.
 - Khối ORB + so khớp cỡ eSLAM (56.954 LUT) không vừa board này.
 - [Đề xuất] Dùng để học, theo thứ tự:
