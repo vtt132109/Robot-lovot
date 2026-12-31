@@ -29,6 +29,7 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 ## Cách làm việc
 
 - Trả lời bằng tiếng Việt, dễ hiểu. Không hiểu gì thì hỏi, không tự đoán.
+- [Chốt] Mỗi tuần người dùng báo cáo với thầy. Cuối mỗi buổi làm việc, ghi việc đã làm trong ngày vào `docs/nhat-ky.md` (làm gì, kết quả đo, vướng mắc, chưa làm gì) để sau này viết báo cáo.
 - [Chốt] Thứ tự: **Python → SystemC → C → KV260** (KV260 là tương lai). Không nhảy bước.
 - [Chốt] Trong lúc chờ KV260 thì dùng board **PYNQ-Z1** (xem mục "Board tạm: PYNQ-Z1").
 - [Chốt] Không clone dự án trên mạng về dùng. Tự viết; mã nguồn mở chỉ để so sánh kết quả.
@@ -182,6 +183,11 @@ Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài l
 
 - Đã kiểm tra 31/12/2026: cắm USB vào laptop, đọc qua JTAG ra đúng mã chip (FPGA `23727093` = XC7Z020, ARM `4ba00477`). Cùng ngày đã ghi PYNQ 3.1.1 vào thẻ microSD 32 GB, board khởi động được, cấp điện bằng cáp USB.
 - **HDMI OUT đã chạy** (31/12/2026): `pynq/thu_hdmi.ipynb` xuất hình 1280×720, người dùng xác nhận thấy đủ 4 cột màu và dòng chữ.
+- **HDMI IN đã chạy** (31/12/2026) với bài mẫu `base/video/opencv_face_detect_hdmi`: laptop đưa hình vào, board tìm đúng 3/3 mặt, xuất ra HDMI OUT, 1920×1080, khoảng 4 giây mỗi hình (Haar chạy trên ARM).
+  - **Phải ép laptop phát 1080p thật.** Bộ nhận HDMI trong `base.bit` đặt `kClkRange = 1`, chỉ dành cho tín hiệu từ 120 MHz, nhưng board lại tự khai là màn hình 720p (74,25 MHz). Để mặc định thì ô 2 báo "No incoming video signal detected".
+  - Cách làm: chạy ô 1; thêm một ô chạy 3 dòng ghi ở đầu `pynq/ep_1080p.py` để board báo đã cắm màn hình; trên laptop chạy `.venv\Scripts\python.exe pynq\ep_1080p.py`; rồi chạy tiếp ô 2 trở đi. Rút dây hoặc tắt board thì làm lại.
+  - Đừng tắt hay đổi tín hiệu HDMI khi ô 2 đang chờ hình (Python trên board từng bị dừng vì vậy). Chạy ô 7 để tắt HDMI trước khi mở bài khác dùng HDMI.
+  - TV của người dùng chỉ cỡ 720p, xem hình 1080p bị xấu. Cổng vào phải giữ 1080p, nhưng cổng ra chỉnh riêng được: thu nhỏ hình rồi xuất 1280×720 (bước 5 ở đầu `pynq/ep_1080p.py`). Tìm mặt trên hình đã thu nhỏ mất khoảng 1,8 giây. Người dùng xác nhận TV có hình. Sau khi đổi độ phân giải mà TV đen thì xem lại TV (nguồn vào, dây) trước.
 - Cách mở: cắm dây mạng từ board vào cục mạng, xem địa chỉ bằng `ip -br addr` qua cổng nối tiếp (COM, 115200), rồi vào `http://<địa chỉ board>:9090` trên trình duyệt. Tắt board bằng `sudo shutdown now` trước khi gạt công tắc.
 - **Không dùng DPU:** AMD đã ngừng hỗ trợ Zynq-7000 từ Vitis AI 1.4. CNN chạy trên ARM (chậm) hoặc trên laptop.
 - Khối ORB + so khớp cỡ eSLAM (56.954 LUT) không vừa board này.
