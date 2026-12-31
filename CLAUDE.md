@@ -2,7 +2,9 @@
 
 Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (cuộc trò chuyện gốc) và `docs/ghi-chep.jpg` (ảnh vở). Nếu khác nhau thì file này đúng.
 
-**Đang ở bước 1A:** viết nhận diện khuôn mặt bằng Python, chưa có code.
+**Đang làm plan, chưa có code.** Bước kế tiếp là 1A: nhận diện khuôn mặt bằng Python. Chỉ cài đặt, tải model, viết hoặc chạy code khi người dùng bảo bắt đầu.
+
+Ghi chú 33 bài báo: `data/papers/TOM-TAT.md` (chỉ có trên máy, không commit). Mã như "S02 tr. 9" bên dưới là bài và trang trong file đó.
 
 Mục tiêu: robot chạy lòng vòng, nhận ra 4–5 người thân, báo "người lạ" với người khác, và tự biết vị trí bằng camera + IMU.
 
@@ -13,9 +15,21 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 - Trả lời bằng tiếng Việt, dễ hiểu. Không hiểu gì thì hỏi, không tự đoán.
 - [Chốt] Thứ tự: **Python → SystemC → C → KV260** (KV260 là tương lai). Không nhảy bước.
 - [Chốt] Không clone dự án trên mạng về dùng. Tự viết; mã nguồn mở chỉ để so sánh kết quả.
-- [Đề xuất] Ngoại lệ: dùng model khuôn mặt đã train sẵn, vì ảnh của 4–5 người không đủ để train.
-- "Chạy trước, đọc hiểu sau": code phải chạy được ngay và có chú thích từng bước.
-- [Đề xuất] Làm phần khuôn mặt đi hết Python → SystemC → C, rồi lặp lại với SLAM.
+- [Chốt] Ngoại lệ: dùng model khuôn mặt đã train sẵn (YuNet tìm mặt, SFace tạo embedding), vì ảnh của 4–5 người không đủ để train.
+- "Chạy trước, đọc hiểu sau": code phải chạy được ngay, chú thích gần như từng dòng và giải thích cả cú pháp.
+- [Chốt] Làm phần khuôn mặt đi hết Python → SystemC → C, rồi lặp lại với SLAM.
+
+## Bước 1A: khuôn mặt bằng Python [Chốt]
+
+| # | Việc                                                     | Xong khi                                                         |
+| - | -------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1 | Mở webcam, tìm mặt bằng YuNet                            | Thấy khung quanh mặt                                             |
+| 2 | Căn thẳng mặt, tạo embedding bằng SFace                  | Hai ảnh cùng người giống nhau hơn hai ảnh khác người             |
+| 3 | Đăng ký 4–5 người, 10–20 ảnh mỗi người, chụp nhiều ngày  | Mỗi người có một embedding trung bình                            |
+| 4 | So sánh, báo tên hoặc "người lạ"                         | Chạy được trực tiếp trên webcam                                  |
+| 5 | Chỉnh ngưỡng, rồi đo trên nhóm ảnh khác                  | Có tỉ lệ đúng và tỉ lệ nhầm, đo ở 0,5 / 1 / 1,5 / 2 m            |
+| 6 | Tự viết khối đổi cỡ, đổi màu ảnh                         | Khớp với OpenCV                                                  |
+| 7 | Thử INT8, lưu dữ liệu mẫu và thời gian từng khối         | Đủ dữ liệu cho bước SystemC                                      |
 
 ## Chia phần cứng / phần mềm
 
@@ -31,7 +45,7 @@ HW = FPGA (khối HLS hoặc DPU). SW = ARM. Đây là **giả thuyết ban đ�
 | Lọc khung trùng (NMS)       | SW       | Ít dữ liệu, nhiều rẽ nhánh                   |
 | Xoay, cắt thẳng mặt         | SW       | Ảnh nhỏ; chỉ chuyển sang HW nếu đo thấy chậm |
 | Khuôn mặt → embedding (CNN) | HW (DPU) | Dùng chung DPU với khối tìm mặt              |
-| So với người thân, ngưỡng   | SW       | Tối đa 100 vector, tính rất nhanh            |
+| So với người thân, ngưỡng   | SW       | Chỉ 5 vector trung bình, tính rất nhanh      |
 | Đăng ký người mới           | SW       | Hiếm khi chạy                                |
 
 ### SLAM camera + IMU
@@ -45,6 +59,10 @@ HW = FPGA (khối HLS hoặc DPU). SW = ARM. Đây là **giả thuyết ban đ�
 | Loại điểm sai (RANSAC)        | SW             | Số vòng lặp thay đổi                   |
 | Ước lượng vị trí (EKF)        | SW             | Ma trận đổi kích thước, cần chính xác  |
 | Bản đồ điểm                   | SW             | Truy cập bộ nhớ không đều              |
+| Nhận lại chỗ cũ               | SW             | Hiếm khi chạy, để ở luồng riêng        |
+
+- [Chốt] EKF **kiểu MSCKF**: không đưa điểm mốc vào trạng thái bộ lọc. EKF thường chỉ kham được khoảng 20 điểm mốc vì chi phí tăng theo bình phương (B4 tr. 3).
+- [Chốt] Có bước **nhận lại chỗ cũ** để sửa sai số tích lũy. Khi bỏ cả bước này lẫn local BA, sai số một phòng tăng từ 4,3 lên 20,2 cm (C7 tr. 9).
 
 ### Robot
 
@@ -71,8 +89,10 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 | Xử lý ảnh + đặc trưng           | 10  | Đổi cỡ ảnh                           | 5   |
 | So khớp                         | 5   | Tìm mặt                              | 30  |
 | IMU + RANSAC + EKF              | 20  | NMS + cắt mặt                        | 10  |
-| Bản đồ                          | 5   | Embedding, tối đa 5 mặt × 8 ms       | 40  |
+| Bản đồ                          | 5   | Embedding, tối đa 2 mặt × 20 ms      | 40  |
 | Dự phòng                        | 10  | So sánh + dự phòng                   | 15  |
+
+[Chốt] Mỗi lượt chỉ nhận diện 1–2 mặt to nhất. Bước nhận lại chỗ cũ chạy ở luồng riêng, không tính vào 50 ms.
 
 Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc chạy chung.
 
@@ -86,15 +106,25 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 | UltraRAM   | 64       | 48                 |
 | DDR4       | 4 GB     | —                  |
 
-- Số LUT **chưa xác minh**: kiểm tra trong datasheet DS987 trước khi dùng để quyết định.
-- DPU và các khối HLS dùng chung bảng này. Thiết kế mẫu KV260 có DPU B3136 đã dùng khoảng 66,5% LUT, 70,5% BRAM, 81% UltraRAM (vượt trần UltraRAM), nên cần **DPU nhỏ hơn B3136**.
-- DPU B4096 mẫu trên ZCU102 dùng 257 BRAM, nhiều hơn 144 BRAM của K26.
+- Hai bài báo về KV260 ghi 117.120 LUT (S01 tr. 5, S02 tr. 9). Vẫn nên đối chiếu datasheet DS987 trước khi mua board.
+- DPU và các khối HLS dùng chung bảng này. [Chốt] Nhắm **DPU B512–B1152**:
+
+| DPU trên KV260     | LUT    | DSP | BRAM | UltraRAM  | Nguồn     |
+| ------------------ | ------ | --- | ---- | --------- | --------- |
+| B512               | 27.023 | 118 | 12   | không nêu | A9 tr. 6  |
+| B1152, 275 MHz     | 35.955 | 246 | 0    | 32        | S02 tr. 9 |
+| B3136              | 46.233 | 566 | 104  | 48        | S02 tr. 9 |
+| B4096, 275 MHz     | 51.300 | 710 | 67,5 | 64 (hết)  | S02 tr. 9 |
+
+- B3136 đứng một mình đã chạm trần UltraRAM và gần hết BRAM, không còn chỗ cho khối HLS. DPU to cũng chưa chắc nhanh hơn: B1024 và B4096 cùng khoảng 27,7 FPS vì nghẽn ở CPU (A9 tr. 6).
+- Cộng thử với khối ORB + so khớp của eSLAM (56.954 LUT, C6 tr. 5): B1152 thành khoảng 79% LUT, **vượt trần**; B512 khoảng 72%. Đây là ước cỡ, vì các bài dùng chip khác nhau.
 
 ### Kích thước tối đa (mảng cố định) [Đề xuất]
 
 - Ảnh SLAM 752×480 xám; ảnh khuôn mặt 640×480 màu.
-- 500 điểm đặc trưng mỗi khung, mô tả 256 bit.
-- 5 mặt mỗi khung; 5 người × 20 ảnh mẫu = 100 embedding.
+- 500 điểm đặc trưng mỗi khung, mô tả 256 bit. Đây là số điểm để so khớp, không phải số điểm trong EKF.
+- Tìm tối đa 5 mặt mỗi khung, chỉ nhận diện 2 mặt to nhất.
+- 5 người × tối đa 20 ảnh đăng ký, gộp thành 5 embedding trung bình.
 
 ### Viết code
 
@@ -105,10 +135,12 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 
 ### Chất lượng [Đề xuất]
 
-- Gọi đúng tên người thân ≥ 95%; nhầm người lạ thành người thân ≤ 2%.
+- Đích: gọi đúng tên người thân ≥ 95%; nhầm người lạ thành người thân ≤ 2%. [Chốt] Chưa bắt buộc cho tới khi có số đo đầu tiên, lúc đó mới chốt mức phải đạt.
 - Nhận mặt ở 0,5–2 m, đủ sáng. Không chắc thì báo "người lạ".
 - Ngưỡng giống nhau phải chỉnh bằng ảnh thật (0,363 của OpenCV SFace chỉ là điểm bắt đầu).
-- Ảnh dùng để kiểm tra không được trùng ảnh đăng ký, và phải có cả người lạ.
+- [Chốt] Chia ảnh thành 3 nhóm không trùng nhau: **đăng ký**, **chỉnh ngưỡng**, **kiểm tra**. Hai nhóm sau phải có cả người lạ.
+- [Chốt] Ảnh người lạ lấy từ bộ công khai (ví dụ LFW). Nhóm kiểm tra cần khoảng 150 người lạ khác nhau trở lên thì mức ≤ 2% mới đáng tin.
+- Mặt ở xa là vùng rủi ro (A4 tr. 7), nên báo kết quả riêng cho từng khoảng cách.
 
 ### Riêng tư
 
@@ -117,14 +149,15 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 
 ## Điều kiện qua bước
 
-1. **Python → SystemC:** đạt mục Chất lượng, có dữ liệu mẫu và thời gian chạy của từng khối.
-2. **SystemC → C:** kết quả khớp Python; thời gian và tài nguyên ước lượng nằm trong ràng buộc; chốt lại bảng HW/SW.
-3. **C → KV260:** sai lệch so với Python ≤ 1% [Đề xuất]; khối HLS tổng hợp được và không vượt trần.
+1. **Python → SystemC:** đã đo mục Chất lượng, chốt mức phải đạt và đạt mức đó; có dữ liệu mẫu và thời gian chạy của từng khối.
+2. **SystemC → C:** kết quả khớp Python; thời gian và tài nguyên ước lượng nằm trong ràng buộc **và còn dư**, vì mô phỏng thường lạc quan (trong bài D2 tr. 12, độ trễ ở mô phỏng RTL cao hơn ước lượng ban đầu 12–65%). Mức dư cụ thể chốt khi tới bước này. Chốt lại bảng HW/SW.
+3. **C → KV260:** [Chốt] các khối tự viết lệch so với Python ≤ 1%; mạng INT8 đo riêng bằng độ chính xác nhận diện, không áp mức 1%. Khối HLS tổng hợp được và không vượt trần.
 
 Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → giảm số điểm đặc trưng → DPU nhỏ hơn → chuyển khối về SW.
 
 ## Chưa chốt
 
-- Hệ điều hành laptop, có webcam không.
-- Loại camera, IMU, khung robot, vi điều khiển.
+- Cảm biến cho SLAM: chốt khi bắt đầu 1B. Một camera + IMU khó khởi tạo khi robot chạy chậm trên sàn phẳng, tác giả ORB-SLAM3 khuyên dùng camera đôi (B6 tr. 16); thêm encoder bánh xe cũng là một lựa chọn.
+- Khung robot, vi điều khiển: chưa cần cho phần khuôn mặt.
+- Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8.
 - "Fessi file" trong ghi chép gốc: tạm hiểu là _feasible_ (tính khả thi).
