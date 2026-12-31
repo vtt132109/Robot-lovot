@@ -1,0 +1,13 @@
+# Dữ liệu riêng tư: ảnh khuôn mặt, embedding, tên người thân, EuRoC
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Model tải về
+models/
+
+# Kết quả build C / SystemC
+build/
