@@ -15,7 +15,8 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 - Trả lời bằng tiếng Việt, dễ hiểu. Không hiểu gì thì hỏi, không tự đoán.
 - [Chốt] Thứ tự: **Python → SystemC → C → KV260** (KV260 là tương lai). Không nhảy bước.
 - [Chốt] Không clone dự án trên mạng về dùng. Tự viết; mã nguồn mở chỉ để so sánh kết quả.
-- [Chốt] Ngoại lệ: dùng model khuôn mặt đã train sẵn (YuNet tìm mặt, SFace tạo embedding), vì ảnh của 4–5 người không đủ để train.
+- [Chốt] Ngoại lệ: dùng model khuôn mặt đã train sẵn (YuNet tìm mặt, SFace tạo embedding) để có hệ chạy được và làm mốc.
+- [Chốt] Sau đó **tự train một mạng embedding** để so sánh với SFace, theo yêu cầu của thầy (xem bước 1A-T).
 - "Chạy trước, đọc hiểu sau": code phải chạy được ngay, chú thích gần như từng dòng và giải thích cả cú pháp.
 - [Chốt] Làm phần khuôn mặt đi hết Python → SystemC → C, rồi lặp lại với SLAM.
 
@@ -30,6 +31,24 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 | 5 | Chỉnh ngưỡng, rồi đo trên nhóm ảnh khác                  | Có tỉ lệ đúng và tỉ lệ nhầm, đo ở 0,5 / 1 / 1,5 / 2 m            |
 | 6 | Tự viết khối đổi cỡ, đổi màu ảnh                         | Khớp với OpenCV                                                  |
 | 7 | Thử INT8, lưu dữ liệu mẫu và thời gian từng khối         | Đủ dữ liệu cho bước SystemC                                      |
+
+## Bước 1A-T: tự train mạng embedding để so sánh
+
+[Chốt] Có bước này, train trên server thầy cho mượn. Các chi tiết bên dưới là [Đề xuất]. Bắt đầu sau khi việc 5 của bước 1A có số đo của SFace.
+
+| # | Việc                                                              | Xong khi                                                  |
+| - | ----------------------------------------------------------------- | --------------------------------------------------------- |
+| 1 | Chọn bộ ảnh công khai cỡ 490 nghìn ảnh (như CASIA-WebFace)         | Biết rõ nguồn tải và được phép dùng để học                |
+| 2 | Tự viết mạng MobileFaceNet, loss ArcFace và vòng lặp train         | Chạy thử được trên một phần nhỏ dữ liệu                   |
+| 3 | Train đầy đủ trên server, lưu lại cài đặt của từng lần             | LFW gần mốc 99,28% của tác giả (A5 tr. 7)                 |
+| 4 | Thay SFace bằng mạng tự train, giữ nguyên phần còn lại             | Chạy được trên webcam                                     |
+| 5 | Đo hai mạng trên cùng bộ ảnh                                       | Có bảng so sánh, chọn được mạng để đưa sang SystemC       |
+
+- **So sánh:** đúng người thân, nhầm người lạ, LFW, tốc độ, kích thước file, độ chính xác mất đi khi sang INT8.
+- **Để công bằng:** mỗi mạng có ngưỡng riêng, chỉnh trên cùng nhóm ảnh. Người có trong LFW hoặc ảnh kiểm tra không được có trong ảnh train.
+- Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet, để hai bên chỉ khác nhau một chỗ.
+- Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
+- **Server chỉ chứa bộ ảnh công khai, code và model.** Không đưa ảnh hay embedding của người thân lên server.
 
 ## Chia phần cứng / phần mềm
 
@@ -149,7 +168,7 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 
 ## Điều kiện qua bước
 
-1. **Python → SystemC:** đã đo mục Chất lượng, chốt mức phải đạt và đạt mức đó; có dữ liệu mẫu và thời gian chạy của từng khối.
+1. **Python → SystemC:** đã đo mục Chất lượng, chốt mức phải đạt và đạt mức đó; có dữ liệu mẫu và thời gian chạy của từng khối; đã so SFace với mạng tự train và chọn một mạng [Đề xuất].
 2. **SystemC → C:** kết quả khớp Python; thời gian và tài nguyên ước lượng nằm trong ràng buộc **và còn dư**, vì mô phỏng thường lạc quan (trong bài D2 tr. 12, độ trễ ở mô phỏng RTL cao hơn ước lượng ban đầu 12–65%). Mức dư cụ thể chốt khi tới bước này. Chốt lại bảng HW/SW.
 3. **C → KV260:** [Chốt] các khối tự viết lệch so với Python ≤ 1%; mạng INT8 đo riêng bằng độ chính xác nhận diện, không áp mức 1%. Khối HLS tổng hợp được và không vượt trần.
 
@@ -157,6 +176,9 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 
 ## Chưa chốt
 
+- Server của thầy: loại GPU, bộ nhớ GPU, ổ cứng trống, hệ điều hành, được dùng trong bao lâu.
+- Thầy muốn so sánh gì: tự train với có sẵn, hay trước và sau khi đưa lên FPGA.
+- Bộ ảnh để train: chưa kiểm tra nguồn tải và điều kiện sử dụng.
 - Cảm biến cho SLAM: chốt khi bắt đầu 1B. Một camera + IMU khó khởi tạo khi robot chạy chậm trên sàn phẳng, tác giả ORB-SLAM3 khuyên dùng camera đôi (B6 tr. 16); thêm encoder bánh xe cũng là một lựa chọn.
 - Khung robot, vi điều khiển: chưa cần cho phần khuôn mặt.
 - Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8.
