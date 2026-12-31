@@ -2,6 +2,8 @@
 
 Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (cuộc trò chuyện gốc) và `docs/ghi-chep.jpg` (ảnh vở). Nếu khác nhau thì file này đúng.
 
+**Giai đoạn hiện tại: vọc vạch [Chốt].** Chỉ cần chạy được là được. Chưa so sánh, chưa cần đạt chỉ số nào, chưa làm paper. Việc đo đạc nằm ở mục "Để sau"; đừng tự kéo vào lúc này.
+
 **Đang làm plan, chưa có code.** Bước kế tiếp là 1A: nhận diện khuôn mặt bằng Python. Chỉ cài đặt, tải model, viết hoặc chạy code khi người dùng bảo bắt đầu.
 
 Ghi chú 33 bài báo: `data/papers/TOM-TAT.md` (chỉ có trên máy, không commit). Mã như "S02 tr. 9" bên dưới là bài và trang trong file đó.
@@ -14,9 +16,10 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 
 - Trả lời bằng tiếng Việt, dễ hiểu. Không hiểu gì thì hỏi, không tự đoán.
 - [Chốt] Thứ tự: **Python → SystemC → C → KV260** (KV260 là tương lai). Không nhảy bước.
+- [Chốt] Trong lúc chờ KV260 thì dùng board **PYNQ-Z1** (xem mục "Board tạm: PYNQ-Z1").
 - [Chốt] Không clone dự án trên mạng về dùng. Tự viết; mã nguồn mở chỉ để so sánh kết quả.
-- [Chốt] Ngoại lệ: dùng model khuôn mặt đã train sẵn (YuNet tìm mặt, SFace tạo embedding) để có hệ chạy được và làm mốc.
-- [Chốt] Sau đó **tự train một mạng embedding** để so sánh với SFace, theo yêu cầu của thầy (xem bước 1A-T).
+- [Chốt] Ngoại lệ: dùng model khuôn mặt đã train sẵn (YuNet tìm mặt, SFace tạo embedding) để có hệ chạy được.
+- [Chốt] Sau đó **tự train một mạng embedding**, theo yêu cầu của thầy (xem bước 1A-T). Lúc này chỉ cần train được và chạy được; so sánh với SFace để sau.
 - "Chạy trước, đọc hiểu sau": code phải chạy được ngay, chú thích gần như từng dòng và giải thích cả cú pháp.
 - [Chốt] Làm phần khuôn mặt đi hết Python → SystemC → C, rồi lặp lại với SLAM.
 
@@ -26,29 +29,42 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 | - | -------------------------------------------------------- | ---------------------------------------------------------------- |
 | 1 | Mở webcam, tìm mặt bằng YuNet                            | Thấy khung quanh mặt                                             |
 | 2 | Căn thẳng mặt, tạo embedding bằng SFace                  | Hai ảnh cùng người giống nhau hơn hai ảnh khác người             |
-| 3 | Đăng ký 4–5 người, 10–20 ảnh mỗi người, chụp nhiều ngày  | Mỗi người có một embedding trung bình                            |
-| 4 | So sánh, báo tên hoặc "người lạ"                         | Chạy được trực tiếp trên webcam                                  |
-| 5 | Chỉnh ngưỡng, rồi đo trên nhóm ảnh khác                  | Có tỉ lệ đúng và tỉ lệ nhầm, đo ở 0,5 / 1 / 1,5 / 2 m            |
-| 6 | Tự viết khối đổi cỡ, đổi màu ảnh                         | Khớp với OpenCV                                                  |
-| 7 | Thử INT8, lưu dữ liệu mẫu và thời gian từng khối         | Đủ dữ liệu cho bước SystemC                                      |
+| 3 | Đăng ký 5 người công khai, 5–10 ảnh mỗi người            | Mỗi người có một embedding trung bình                            |
+| 4 | So với 5 người, báo tên hoặc "người lạ"                  | Gọi đúng tên với vài ảnh thử, chạy được trên webcam              |
 
-## Bước 1A-T: tự train mạng embedding để so sánh
+- [Chốt] **5 người trong bộ ảnh công khai đóng vai người thân**, không cần chụp người nhà. Khi đưa lên robot cho người thân thật thì phải đăng ký và chỉnh ngưỡng lại.
+- Ngưỡng: bắt đầu từ 0,363, thấy nhầm thì chỉnh tay.
+- [Đề xuất] Thử webcam: người dùng đứng trước camera phải ra "người lạ"; đưa ảnh của 5 người kia lên màn hình để thử báo tên.
 
-[Chốt] Có bước này, train trên server thầy cho mượn. Các chi tiết bên dưới là [Đề xuất]. Bắt đầu sau khi việc 5 của bước 1A có số đo của SFace.
+## Bước 1A-T: tự train mạng embedding
+
+[Chốt] Có bước này, train trên server thầy cho mượn, bắt đầu sau khi 1A chạy được. Các chi tiết bên dưới là [Đề xuất].
 
 | # | Việc                                                              | Xong khi                                                  |
 | - | ----------------------------------------------------------------- | --------------------------------------------------------- |
 | 1 | Chọn bộ ảnh công khai cỡ 490 nghìn ảnh (như CASIA-WebFace)         | Biết rõ nguồn tải và được phép dùng để học                |
 | 2 | Tự viết mạng MobileFaceNet, loss ArcFace và vòng lặp train         | Chạy thử được trên một phần nhỏ dữ liệu                   |
-| 3 | Train đầy đủ trên server, lưu lại cài đặt của từng lần             | LFW gần mốc 99,28% của tác giả (A5 tr. 7)                 |
-| 4 | Thay SFace bằng mạng tự train, giữ nguyên phần còn lại             | Chạy được trên webcam                                     |
-| 5 | Đo hai mạng trên cùng bộ ảnh                                       | Có bảng so sánh, chọn được mạng để đưa sang SystemC       |
+| 3 | Train trên server, lưu lại cài đặt của từng lần                    | Loss giảm, lưu được model                                 |
+| 4 | Thay SFace bằng mạng tự train, giữ nguyên phần còn lại             | Chạy được, gọi đúng tên với vài ảnh thử                   |
 
-- **So sánh:** đúng người thân, nhầm người lạ, LFW, tốc độ, kích thước file, độ chính xác mất đi khi sang INT8.
-- **Để công bằng:** mỗi mạng có ngưỡng riêng, chỉnh trên cùng nhóm ảnh. Người có trong LFW hoặc ảnh kiểm tra không được có trong ảnh train.
-- Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet, để hai bên chỉ khác nhau một chỗ.
+- **5 người đóng vai người thân không phải là dữ liệu train.** Train cần bộ lớn có hàng nghìn người; mạng train trên ít người kém hơn hẳn (A7 tr. 6, 8).
+- Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet.
 - Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
 - **Server chỉ chứa bộ ảnh công khai, code và model.** Không đưa ảnh hay embedding của người thân lên server.
+
+## Để sau [Chốt là chưa làm bây giờ]
+
+**Trước khi sang SystemC:**
+
+- Tự viết khối đổi cỡ, đổi màu ảnh, khớp với OpenCV.
+- Lưu dữ liệu mẫu vào/ra và thời gian chạy của từng khối.
+
+**Khi cần so sánh hoặc viết báo cáo:**
+
+- So SFace với mạng tự train ở từng giai đoạn: Python, Python INT8, C, KV260. Mỗi giai đoạn đo đúng người thân, nhầm người lạ, tốc độ, kích thước file.
+- Để công bằng: cùng bộ ảnh, mỗi mạng có ngưỡng riêng; người trong ảnh kiểm tra (kể cả LFW) không được có trong ảnh train. Mốc của tác giả trên LFW là 99,28% (A5 tr. 7).
+- Chia ảnh 3 nhóm và đo theo mục Chất lượng. Chọn người có khoảng 50 ảnh trở lên để đủ chia.
+- Giả lập khoảng cách bằng cách thu nhỏ mặt: khoảng 166 / 83 / 55 / 42 điểm ảnh bề ngang ứng với 0,5 / 1 / 1,5 / 2 m (tự tính, giả sử ảnh rộng 640, góc nhìn 60°, mặt rộng 15 cm).
 
 ## Chia phần cứng / phần mềm
 
@@ -125,7 +141,7 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 | UltraRAM   | 64       | 48                 |
 | DDR4       | 4 GB     | —                  |
 
-- Hai bài báo về KV260 ghi 117.120 LUT (S01 tr. 5, S02 tr. 9). Vẫn nên đối chiếu datasheet DS987 trước khi mua board.
+- Hai bài báo về KV260 ghi 117.120 LUT (S01 tr. 5, S02 tr. 9). Vẫn nên đối chiếu datasheet DS987 trước khi dùng để quyết định.
 - DPU và các khối HLS dùng chung bảng này. [Chốt] Nhắm **DPU B512–B1152**:
 
 | DPU trên KV260     | LUT    | DSP | BRAM | UltraRAM  | Nguồn     |
@@ -137,6 +153,26 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 
 - B3136 đứng một mình đã chạm trần UltraRAM và gần hết BRAM, không còn chỗ cho khối HLS. DPU to cũng chưa chắc nhanh hơn: B1024 và B4096 cùng khoảng 27,7 FPS vì nghẽn ở CPU (A9 tr. 6).
 - Cộng thử với khối ORB + so khớp của eSLAM (56.954 LUT, C6 tr. 5): B1152 thành khoảng 79% LUT, **vượt trần**; B512 khoảng 72%. Đây là ước cỡ, vì các bài dùng chip khác nhau.
+
+### Board tạm: PYNQ-Z1
+
+Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài liệu DS190 và trang sản phẩm Digilent.
+
+| Tài nguyên | PYNQ-Z1   | So với K26      |
+| ---------- | --------- | --------------- |
+| LUT        | 53.200    | khoảng 45%      |
+| DSP        | 220       | khoảng 18%      |
+| BRAM       | 140       | gần bằng        |
+| UltraRAM   | không có  | —               |
+| RAM        | 512 MB    | 1/8             |
+
+- **Không dùng DPU:** AMD đã ngừng hỗ trợ Zynq-7000 từ Vitis AI 1.4. CNN chạy trên ARM (chậm) hoặc trên laptop.
+- Khối ORB + so khớp cỡ eSLAM (56.954 LUT) không vừa board này.
+- [Đề xuất] Dùng để học, theo thứ tự:
+  1. Cài PYNQ lên thẻ nhớ, chạy các notebook mẫu (có sẵn mẫu tìm mặt bằng webcam USB).
+  2. Ở bước C: đưa khối **đổi ảnh xám + làm mờ** viết bằng HLS lên FPGA, gọi từ Python, so với bản chạy trên ARM.
+  3. Thử thêm khối đổi cỡ ảnh, rồi FAST nếu còn chỗ.
+- Code HLS viết cho board này dùng lại được trên KV260, nhưng phải tổng hợp lại và đo lại. Số đo tốc độ trên PYNQ-Z1 không đại diện cho KV260.
 
 ### Kích thước tối đa (mảng cố định) [Đề xuất]
 
@@ -152,7 +188,9 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 - **C cho ARM:** C thường, được dùng số thực.
 - **C cho FPGA:** file `.cpp` viết theo lối C, dùng fixed-point `ap_fixed`. Không `malloc`, không đệ quy, không STL; vòng lặp phải có giới hạn.
 
-### Chất lượng [Đề xuất]
+### Chất lượng [Đề xuất, để sau]
+
+Chưa áp dụng ở giai đoạn vọc vạch. Dùng khi cần so sánh hoặc viết báo cáo.
 
 - Đích: gọi đúng tên người thân ≥ 95%; nhầm người lạ thành người thân ≤ 2%. [Chốt] Chưa bắt buộc cho tới khi có số đo đầu tiên, lúc đó mới chốt mức phải đạt.
 - Nhận mặt ở 0,5–2 m, đủ sáng. Không chắc thì báo "người lạ".
@@ -168,7 +206,7 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 
 ## Điều kiện qua bước
 
-1. **Python → SystemC:** đã đo mục Chất lượng, chốt mức phải đạt và đạt mức đó; có dữ liệu mẫu và thời gian chạy của từng khối; đã so SFace với mạng tự train và chọn một mạng [Đề xuất].
+1. **Python → SystemC:** chương trình chạy được; có dữ liệu mẫu và thời gian chạy của từng khối. Chưa cần đạt mục Chất lượng.
 2. **SystemC → C:** kết quả khớp Python; thời gian và tài nguyên ước lượng nằm trong ràng buộc **và còn dư**, vì mô phỏng thường lạc quan (trong bài D2 tr. 12, độ trễ ở mô phỏng RTL cao hơn ước lượng ban đầu 12–65%). Mức dư cụ thể chốt khi tới bước này. Chốt lại bảng HW/SW.
 3. **C → KV260:** [Chốt] các khối tự viết lệch so với Python ≤ 1%; mạng INT8 đo riêng bằng độ chính xác nhận diện, không áp mức 1%. Khối HLS tổng hợp được và không vượt trần.
 
@@ -176,8 +214,8 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 
 ## Chưa chốt
 
-- Server của thầy: loại GPU, bộ nhớ GPU, ổ cứng trống, hệ điều hành, được dùng trong bao lâu.
-- Thầy muốn so sánh gì: tự train với có sẵn, hay trước và sau khi đưa lên FPGA.
+- Server của thầy (mượn lúc nào cũng được): loại GPU, bộ nhớ GPU, ổ cứng trống, hệ điều hành.
+- Hạn nộp hoặc demo, nếu có.
 - Bộ ảnh để train: chưa kiểm tra nguồn tải và điều kiện sử dụng.
 - Cảm biến cho SLAM: chốt khi bắt đầu 1B. Một camera + IMU khó khởi tạo khi robot chạy chậm trên sàn phẳng, tác giả ORB-SLAM3 khuyên dùng camera đôi (B6 tr. 16); thêm encoder bánh xe cũng là một lựa chọn.
 - Khung robot, vi điều khiển: chưa cần cho phần khuôn mặt.
