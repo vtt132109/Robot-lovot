@@ -5,7 +5,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ## 31/12/2026
 
-**Tóm tắt:** chốt plan, chạy được tìm mặt và so mặt bằng Python trên laptop, cài xong board PYNQ-Z1 và cho nó tìm mặt trên hình lấy từ dây HDMI.
+**Tóm tắt:** chốt plan, viết xong phần khuôn mặt bằng Python trên laptop (tìm mặt, so mặt, đăng ký, gọi tên), cài xong board PYNQ-Z1 và cho nó tìm mặt trên hình lấy từ dây HDMI.
 
 ### Đã làm
 
@@ -29,6 +29,13 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Ảnh thử có 3 người, tìm đúng cả 3 mặt và 6 mắt, khoanh nhầm một khoé miệng thành mắt.
    - Tìm mặt mất khoảng 4 giây mỗi hình 1080p. Phần này chạy trên ARM bằng Haar; FPGA chỉ lo nhận và xuất hình.
    - TV chỉ cỡ 720p nên hình 1080p nhìn xấu. Sửa: nhận 1080p, thu nhỏ rồi mới tìm mặt và xuất 1280×720. Vẫn đủ 3 mặt, 6 mắt, không khoanh nhầm; mỗi hình còn khoảng 1,8 giây (thu nhỏ mất thêm 0,25 giây). Lúc mới đổi TV không lên hình; bật lại cổng ra và kiểm tra lại TV thì có hình.
+7. **Việc 3: đăng ký 5 người** (`python/dang_ky.py`)
+   - Lấy 5 vận động viên trong bộ ảnh công khai LFW, mỗi người 10 ảnh, đóng vai người thân.
+   - Mỗi ảnh thành 128 con số, lấy trung bình thành một dãy cho mỗi người.
+8. **Việc 4: gọi tên hoặc báo "người lạ"** (`python/nhan_dien.py`)
+   - Đọc ảnh trong thư mục hoặc webcam. Đã thử với ảnh và webcam thật: đưa ảnh trên điện thoại trước webcam, máy nhận ra.
+   - Ngưỡng 0,363: đúng 25/25 ảnh người quen, nhưng nhầm 2/20 người lạ. Nâng lên 0,5.
+   - Thử lại bằng ảnh chưa dùng lần nào, ngưỡng 0,5: đúng tên 115/119 ảnh (4 ảnh còn lại báo "người lạ"), nhầm 0/300 người lạ.
 
 ### Vướng mắc và cách xử lý
 
@@ -36,6 +43,8 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
   - Đã loại trừ: dây (đổi dây vẫn bị), đồng hồ trong FPGA (đúng 200 MHz), tín hiệu laptop phát ra (đúng chuẩn 720p).
   - Nguyên nhân: bộ nhận HDMI trong `base.bit` đặt `kClkRange = 1`, chỉ dành cho tín hiệu từ 120 MHz. Board lại tự khai là màn hình 720p nên laptop phát 74,25 MHz.
   - Cách xử lý: viết `pynq/ep_1080p.py` để ép laptop phát 1080p thật (148,5 MHz).
+- **Chị em ruột dễ nhầm:** Venus Williams (không đăng ký) giống Serena Williams tới 0,47–0,51, sát ngưỡng 0,5. Người nhà thường giống nhau nên khi dùng cho gia đình thật phải thử kỹ chỗ này. Chưa xử lý.
+- **Ảnh chụp cách nhiều năm thì không nhận ra:** đưa ảnh Serena Williams trên điện thoại trước webcam thì ra "nguoi la 0.29". Ảnh đăng ký chụp khoảng đầu những năm 2000. Thử vài ảnh công khai của cô ấy: năm 2006 được 0,54–0,65, năm 2022 chỉ còn 0,27–0,33 (ít ảnh, chỉ để tham khảo). Quay lại màn hình điện thoại cũng làm điểm giảm thêm. Cách xử lý: thử bằng ảnh cùng thời; với gia đình thật thì đăng ký bằng ảnh mới, chụp bằng chính camera của robot.
 - **Board bị tắt ngang vài lần** (đụng công tắc, rớt jumper). Kiểm tra lại thì thẻ nhớ vẫn đọc ghi bình thường.
 
 ### Học được
@@ -46,13 +55,11 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Chưa làm
 
-- Việc 3: đăng ký 5 người trong bộ ảnh công khai.
-- Việc 4: báo tên hoặc "người lạ".
 - Tự train mạng embedding: chưa chọn bộ ảnh, chưa rõ cấu hình server của thầy.
 
 ### Ghi chú cho báo cáo
 
-- Model YuNet, SFace, hệ PYNQ và bài mẫu HDMI là đồ có sẵn, không phải tự làm.
+- Model YuNet, SFace, bộ ảnh LFW, hệ PYNQ và bài mẫu HDMI là đồ có sẵn, không phải tự làm.
 - Code và phần dò lỗi có Claude hỗ trợ.
 - Ảnh chụp các bước HDMI: `data/chup-hdmi-in/` (chỉ có trên máy).
-- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`.
+- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`, `27ca9d5`.

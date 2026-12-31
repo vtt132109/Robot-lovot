@@ -4,12 +4,15 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 
 **Giai đoạn hiện tại: vọc vạch [Chốt].** Chỉ cần chạy được là được. Chưa so sánh, chưa cần đạt chỉ số nào, chưa làm paper. Việc đo đạc nằm ở mục "Để sau"; đừng tự kéo vào lúc này.
 
-**Bước 1A, việc 1 và 2 đã xong.** Kế tiếp là việc 3, chỉ làm khi người dùng bảo.
+**Bước 1A đã xong cả 4 việc (31/12/2026).** Sang bước 1A-T chỉ khi người dùng bảo.
 
 - Việc 1 (`python/tim_mat.py`): người dùng đã thử webcam thật, nhận ra mặt.
 - Việc 2 (`python/so_mat.py`): thử 6 ảnh của 3 người, cùng người 0,437–0,843, khác người cao nhất 0,329. Ít ảnh quá nên chưa đủ để chỉnh ngưỡng. Điểm 0,437 là do một ảnh chụp nghiêng và tối.
+- Việc 3 (`python/dang_ky.py`): đăng ký 5 người của bộ LFW, mỗi người 10 ảnh, lưu dãy trung bình vào `data/nguoi-than.npz`.
+- Việc 4 (`python/nhan_dien.py`): so với 5 người, dưới ngưỡng thì báo "người lạ". Ngưỡng gọi tên là **0,5** (`NGUONG_GOI_TEN`), vì 0,363 làm vài người lạ bị gọi nhầm. Thử trên ảnh chưa dùng: đúng tên 115/119, không gọi sai tên ai, nhầm 0/300 người lạ. Điểm yếu: **người nhà giống nhau** (chị ruột của một người đã đăng ký được 0,47–0,51, sát ngưỡng), cần nhớ khi dùng cho gia đình thật.
+  - Người dùng đã chạy webcam thật: tìm được mặt trên màn hình điện thoại, nhưng ảnh Serena Williams chụp nhiều năm sau ảnh đăng ký chỉ được 0,29 nên ra "người lạ". Thử lại theo hướng dẫn dùng ảnh cùng thời thì người dùng báo đã nhận ra. Thử tên nên dùng ảnh khoảng 2000–2006. Với gia đình thật: đăng ký bằng ảnh mới, chụp bằng chính camera của robot. Không hạ ngưỡng để chữa lỗi này.
 
-Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` hoặc `python\so_mat.py`.
+Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`).
 
 Ảnh thử việc 2 (NASA, phạm vi công cộng, để trong `data/anh-thu/`), lấy từ Wikimedia Commons, bề ngang 960:
 
@@ -19,6 +22,11 @@ Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe 
 - `jemison_2.jpg`: Mae Carol Jemison.jpg
 - `ride_1.jpg`: Sally Ride (1984).jpg
 - `ride_2.jpg`: Ride on the Flight Deck - GPN-2000-001083.jpg
+
+Ảnh việc 3 và 4 lấy từ bộ LFW ([lfw.tgz](https://ndownloader.figshare.com/files/5976018), 181 MB, SHA-256 `055f7d9c632d7370e6fb4afc7468d40f970c34a80d4c6f50ffec63f5a8d536c0`):
+
+- `data/nguoi-than/<tên>/`: ảnh số 0001–0010 của Andre_Agassi, Jennifer_Capriati, Lleyton_Hewitt, Serena_Williams, Tiger_Woods.
+- `data/anh-kiem-tra/<tên>/`: ảnh số 0011–0015 của 5 người đó; `data/anh-kiem-tra/nguoi-la/`: 20 người khác, mỗi người ảnh số 0001.
 
 Ghi chú 33 bài báo: `data/papers/TOM-TAT.md` (chỉ có trên máy, không commit). Mã như "S02 tr. 9" bên dưới là bài và trang trong file đó.
 
@@ -48,7 +56,7 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 | 4 | So với 5 người, báo tên hoặc "người lạ"                  | Gọi đúng tên với vài ảnh thử, chạy được trên webcam              |
 
 - [Chốt] **5 người trong bộ ảnh công khai đóng vai người thân**, không cần chụp người nhà. Khi đưa lên robot cho người thân thật thì phải đăng ký và chỉnh ngưỡng lại.
-- Ngưỡng: bắt đầu từ 0,363, thấy nhầm thì chỉnh tay.
+- Ngưỡng: bắt đầu từ 0,363, thấy nhầm thì chỉnh tay. Việc 4 đã chỉnh lên 0,5.
 - [Đề xuất] Thử webcam: người dùng đứng trước camera phải ra "người lạ"; đưa ảnh của 5 người kia lên màn hình để thử báo tên.
 
 ## Bước 1A-T: tự train mạng embedding

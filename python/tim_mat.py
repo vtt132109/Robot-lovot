@@ -79,10 +79,12 @@ def ve_khung(anh, cac_mat):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, XANH_LA, 2)
 
 
-def main():
-    """Phần chính: lấy hình từ webcam liên tục, tìm mặt rồi hiện lên."""
-    bo_tim_mat = tao_bo_tim_mat()
+def chay_webcam(tieu_de, xu_ly):
+    """Lấy hình từ webcam liên tục, đưa từng tấm cho hàm xu_ly vẽ thêm rồi hiện lên.
 
+    xu_ly là một hàm được đưa vào như đầu vào bình thường: việc 1 đưa hàm vẽ khung,
+    việc 4 đưa hàm ghi tên. Nhờ vậy phần webcam chỉ phải viết một lần.
+    """
     # Số 0 là webcam đầu tiên của máy. CAP_DSHOW là cách mở webcam trên Windows.
     webcam = cv2.VideoCapture(0, cv2.CAP_DSHOW)
     webcam.set(cv2.CAP_PROP_FRAME_WIDTH, RONG)
@@ -99,9 +101,8 @@ def main():
                 sys.exit("Không lấy được hình từ webcam. Hãy tắt Zalo/Zoom, "
                          "và xem Windows đã cho phép dùng camera chưa.")
 
-            cac_mat = tim_mat(bo_tim_mat, anh)
-            ve_khung(anh, cac_mat)
-            cv2.imshow("Tim mat - nhan q de thoat", anh)
+            xu_ly(anh)
+            cv2.imshow(tieu_de, anh)
 
             # Chờ 1 phần nghìn giây xem có nhấn phím không.
             # ord("q") là mã số của phím q. break là thoát khỏi vòng lặp.
@@ -110,6 +111,17 @@ def main():
     finally:
         webcam.release()         # tắt webcam
         cv2.destroyAllWindows()  # đóng cửa sổ hình
+
+
+def main():
+    """Phần chính của việc 1: tìm mặt trên webcam và vẽ khung."""
+    bo_tim_mat = tao_bo_tim_mat()
+
+    # Hàm viết bên trong hàm khác thì dùng được biến của hàm ngoài (bo_tim_mat).
+    def xu_ly(anh):
+        ve_khung(anh, tim_mat(bo_tim_mat, anh))
+
+    chay_webcam("Tim mat - nhan q de thoat", xu_ly)
 
 
 # Chỉ chạy main() khi bạn chạy trực tiếp file này.
