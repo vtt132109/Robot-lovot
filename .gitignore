@@ -11,3 +11,6 @@ models/
 
 # Kết quả build C / SystemC
 build/
+
+# File cài đặt phần mềm, quá nặng cho GitHub
+*.exe

@@ -42,6 +42,14 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 
   - Thử dữ liệu giả có lời giải đúng (đi vòng tròn 10 giây, đứng yên): lệch 0,01 mm và 0.
   - Rất nhẹ: khoảng 0,35 ms cho 10 lần đo giữa hai hình, trên laptop.
+- Việc 12 (`python/ghep.py`, 02/01/2027): **ghép camera với IMU** bằng MSCKF tự viết (cửa sổ 11 hình, dùng điểm của việc 10). Không mượn đáp án: đứng yên 4 giây đầu để tự tìm hướng và bias, đáp án chỉ để chấm.
+  - Cả bài `V1_01_easy`, đi 58,6 m: sai số cả đường đi **9,5 cm**, chỗ lệch nhất 20 cm. Mức đề ra là dưới 50 cm.
+  - Thử làm khó trên 1.500 hình đầu (bình thường khoảng 6 cm): bịt camera 3 giây cứ mỗi 25 giây thì 11,2 cm; chỉ còn 15% số điểm 7,8 cm; 20% điểm dò sai 6,8 cm; 20% điểm nằm trên vật đang chạy 6,2 cm.
+  - **Giờ camera và IMU phải khớp:** lệch 5 ms thì 7,2 cm, lệch 20 ms thì 18,8 cm.
+  - Nhớ ít hình hơn thì kém hơn: 6 hình được 11,4 cm, 11 hình được 7,8 cm (2.500 hình đầu).
+  - Hướng nghiêng lệch đáp án khoảng 2,5 độ gần như cố định. Nhóm OpenVINS cũng báo [hướng trong đáp án của bài này không chính xác](https://docs.openvins.com/gs-datasets.html), nên chưa chấm được phần hướng.
+  - Riêng phần ghép: khoảng 14 ms mỗi hình trên laptop. Cộng theo dõi điểm thì hơn 100 ms, chưa chạy kịp 20 hình/giây.
+  - **Chưa chắc:** mới thử một bài, bay chậm. Robot bánh xe chạy thẳng đều sẽ khó hơn (mục Chưa chốt, encoder). Chưa có bước nhận lại chỗ cũ.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
@@ -98,7 +106,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật.
 3. Viết phần theo dõi điểm bằng KLT: đã xong (việc 10), gần đạt mức mỗi hình có ít nhất 100 điểm đã sống từ 11 hình.
 4. Tính vị trí chỉ bằng IMU, bắt đầu từ vị trí và độ lệch đúng của EuRoC: đã xong và đạt (việc 11). Mức đề ra là khoảng 2 cm sau 0,5 giây, 7 cm sau 1 giây.
-5. Ghép hai phần thành MSCKF. Đạt khi sai số cả đường đi dưới 0,5 m.
+5. Ghép hai phần thành MSCKF: đã xong và đạt (việc 12), sai số 9,5 cm trên một bài. Mức đề ra là dưới 0,5 m.
 6. Thử mạng ở dạng số nguyên (INT8) bằng Python. Trước khi mua camera: thử nhận mặt với ảnh mặt thu nhỏ.
 
 - **Chưa biết có kịp giờ không:** tìm điểm, ghép, lọc trên laptop mất 28,4 ms. Nhân 20 như cách ước lượng ARM thì khoảng 570 ms, trong khi mức là 50 ms. Đây là code Python và ước lượng rất thô; phải viết bằng C rồi đo trên ARM mới biết.
@@ -321,6 +329,19 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 - [Đề xuất, 01/01/2027] Vì dùng chung nên camera cần: **global shutter** (chụp cả hình cùng lúc), ít nhất 1280×800. **Không bắt buộc có màu.** Nghiêng về [OV9281 USB Camera (A), mã 31671](https://www.proe.vn/ov9281-1mp-usb-camera-a), đen trắng, 1.990.000 đ. Chưa mua, chờ thầy đồng ý, chưa thử trên board nào.
   - Thử SFace trên 973 ảnh LFW của 300 người: ảnh màu nhận đúng 98,5%, ảnh đổi sang xám 98,3% (cho nhầm 1%); ở ngưỡng 0,5 là 90,2% và 87,8%. Đăng ký bằng ảnh màu mà nhận bằng ảnh xám thì còn 85,8%, nên phải đăng ký bằng chính camera của robot.
   - Điểm yếu: góc chéo 120 độ, cách 2 m thì mặt chỉ rộng khoảng 33 điểm ảnh.
+  - **Thử mặt thu nhỏ (02/01/2027):** đăng ký bằng ảnh gốc, 144 ảnh của 5 người công khai và 300 người lạ trong LFW, SFace, ngưỡng 0,5.
+
+    | Mặt rộng (điểm ảnh) | Tìm thấy mặt, màu / xám | Đúng tên, màu / xám | Nhầm người lạ, màu / xám |
+    | --- | --- | --- | --- |
+    | 55 | 100% / 100% | 98% / 98% | 0 / 0 |
+    | 45 | 100% / 100% | 97% / 96% | 1 / 0 |
+    | 33 | 100% / 100% | 97% / 94% | 1 / 0 |
+    | 28 | 99% / 97% | 93% / 90% | 0 / 0 |
+    | 22 | 92% / 70% | 83% / 60% | 0 / 0 |
+    | 16 | 40% / 3% | 23% / 1% | 0 / 0 |
+
+  - Vậy với OV9281 đen trắng thì 2 m vẫn nhận được, xa hơn khoảng 2,5 m thì kém nhanh. Không gọi sai tên ai ở mọi cỡ.
+  - **Đây là mức đẹp nhất:** ảnh thu nhỏ từ ảnh nét, đủ sáng. Camera thật có nhòe, nhiễu, thiếu sáng nên sẽ kém hơn; phải thử lại bằng camera thật.
   - IMU: nghiêng về MPU6050 (88.000 đ) để tập, ICM-42688 khi làm robot thật. Chưa mua.
   - Một luồng hình chia hai đường: bản thu nhỏ cho tự đi, bản đủ cỡ để cắt mặt.
   - Tự tính: góc 70 độ, mặt rộng 15 cm, đứng cách 2 m thì mặt rộng khoảng 69 điểm ảnh ở hình rộng 1280, chỉ 34 ở hình rộng 640. Mạng nhận mặt cần ảnh 112×112, nên phải cắt mặt từ hình lớn.

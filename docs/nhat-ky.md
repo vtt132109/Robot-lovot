@@ -23,7 +23,16 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 5. **Tính vị trí chỉ bằng IMU** (`python/vi_tri_imu.py`), mượn đáp án làm chỗ bắt đầu, chưa ghép camera
    - Lệch 1,1 cm sau 0,5 giây, 4,0 cm sau 1 giây, nhưng 1,4 m sau 5 giây.
    - Không trừ độ lệch sẵn của IMU thì 5 giây lệch tới 21,4 m.
-6. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
+6. **Ghép camera với IMU** (`python/ghep.py`), tự viết theo cách MSCKF. Lúc đầu đứng yên 4 giây để tự tìm hướng, không mượn đáp án
+   - Cả bài bay 58,6 m, sai số 9,5 cm (mức đề ra dưới 50 cm).
+   - Bịt camera từng đoạn 3 giây, bỏ bớt 85% số điểm, hay cho 20% điểm dò sai thì vẫn ra 7–11 cm.
+   - Giờ của camera và IMU lệch nhau 20 ms thì sai số lên 18,8 cm, nên robot thật phải khớp giờ hai cảm biến.
+   - Mới thử một bài bay chậm.
+7. **Thử nhận mặt khi mặt nhỏ** (giả lập đứng xa camera), 5 người công khai và 300 người lạ
+   - Mặt rộng 33 điểm ảnh, khoảng 2 m với camera OV9281: gọi đúng tên 97% với ảnh màu, 94% với ảnh xám.
+   - Dưới 28 điểm ảnh thì kém nhanh: ở 22 điểm ảnh, ảnh xám chỉ còn 60%.
+   - Đây là ảnh thu nhỏ từ ảnh nét, camera thật sẽ kém hơn.
+8. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
 
 ### Vướng mắc và cách xử lý
 
@@ -39,6 +48,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 ### Học được
 
 - Chỉ dùng IMU thì đúng trong khoảng 1 giây đầu, sau đó lệch rất nhanh vì sai số bị cộng dồn hai lần. Vì vậy phải ghép với camera.
+- IMU đoán nhanh nhưng lệch dần, camera thì không lệch dần. Ghép lại: IMU đoán, camera sửa.
 - IMU luôn có độ lệch sẵn: chỉ cộng dồn tốc độ xoay thì sau 1 giây đã lệch 4,53 độ. Trừ độ lệch đó đi thì còn 0,32 độ.
 
 ## 01/01/2027

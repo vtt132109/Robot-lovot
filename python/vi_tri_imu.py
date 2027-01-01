@@ -131,8 +131,8 @@ def cham(imu, gio_that, that, tru_bias):
     return np.array(ket_qua)
 
 
-def ve_phong(cao, duong_that, duong_imu, goc, met):
-    """Vẽ căn phòng nhìn từ trên xuống, hình vuông cao x cao. goc: góc dưới trái, met: phòng rộng mấy mét."""
+def ve_phong(cao, duong_that, duong_tinh, goc, met, ten):
+    """Vẽ căn phòng nhìn từ trên xuống, hình vuông cao x cao. ten: chú thích cho đường tính ra. goc: góc dưới trái, met: phòng rộng mấy mét."""
     o = np.full((cao, cao, 3), NEN, dtype=np.uint8)
     # Đổi mét sang điểm ảnh. Trên hình thì y tính từ trên xuống, nên phải lật lại.
     ra_diem = lambda p: np.rint(np.column_stack([p[:, 0] - goc[0], met - (p[:, 1] - goc[1])]) * cao / met).astype(np.int32)
@@ -140,10 +140,10 @@ def ve_phong(cao, duong_that, duong_imu, goc, met):
         k = round(m * cao / met)
         cv2.line(o, (k, 0), (k, cao), LUOI, 1)
         cv2.line(o, (0, k), (cao, k), LUOI, 1)
-    for duong, mau in ((duong_that, XANH), (duong_imu, CAM)):
+    for duong, mau in ((duong_that, XANH), (duong_tinh, CAM)):
         cv2.polylines(o, [ra_diem(duong)], False, mau, 2, cv2.LINE_AA)
         cv2.circle(o, tuple(map(int, ra_diem(duong[-1:])[0])), 5, mau, -1)    # chấm tròn: đang ở đây
-    for i, (chu, mau) in enumerate((("that", XANH), ("chi dung IMU", CAM), ("moi o luoi: 1 met", LUOI))):
+    for i, (chu, mau) in enumerate((("that", XANH), (ten, CAM), ("moi o luoi: 1 met", LUOI))):
         cv2.line(o, (10, 20 + i * 20), (30, 20 + i * 20), mau, 3)
         cv2.putText(o, chu, (38, 24 + i * 20), cv2.FONT_HERSHEY_SIMPLEX, 0.45, CHU, 1)
     return o
@@ -181,7 +181,7 @@ def main():
         duong.append(may.vi_tri)
 
         dau = gan_nhat(gio_that, gio_dau)
-        phong = ve_phong(hinh.shape[0], that[dau:k + 1, :2], np.array(duong)[:, :2], goc, met)
+        phong = ve_phong(hinh.shape[0], that[dau:k + 1, :2], np.array(duong)[:, :2], goc, met, "chi dung IMU")
         met_lech, do_lech = lech(may, that[k])
         chu = f"sau {(gio - gio_dau) / 1e9:.1f} giay lech {met_lech * 100:.0f} cm, {do_lech:.1f} do"
         return np.hstack([hinh_mau, phong]), chu, ms
