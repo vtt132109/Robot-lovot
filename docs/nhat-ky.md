@@ -50,6 +50,10 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms.
    - Chạy trên ARM của PYNQ-Z1, cũng giống hệt Python: 18,8 ms với `-O2`, 14,2 ms khi bật tối ưu cao hơn. Đây là số đo đầu tiên trên board thật. Bản giả lập FPGA là 3,08 ms.
    - Cố ý sửa sai 1 điểm trong dữ liệu mẫu thì chương trình báo "CHUA DAT". Bộ dò lỗi bộ nhớ không thấy lỗi.
+9. **Khối C thứ hai: đổi cỡ** (`c/doi_co.c`), thu nhỏ 640×480 xuống 320×240
+   - Giống hệt Python (0/230.400 giá trị lệch). Thử 6 cỡ ảnh × 4 loại ảnh đều đúng.
+   - Thời gian trên laptop: 1,46 ms, bản Python là 8,2 ms.
+   - Tách phần đọc file, so sánh, đo giờ ra `c/chung.h` để hai khối dùng chung. Chạy lại khối đổi xám + làm mờ vẫn đúng.
 
 ### Vướng mắc và cách xử lý
 
@@ -64,7 +68,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Chưa làm
 
-- Phần C mới có khối đổi xám + làm mờ. Chưa đưa lên FPGA.
+- Phần C mới có 2 khối: đổi xám + làm mờ, đổi cỡ. Khối đổi cỡ chưa đo trên ARM của PYNQ-Z1. Chưa đưa khối nào lên FPGA.
 - Chưa chốt cỡ DPU: B512 cần thu nhỏ ảnh mới an toàn, B1152 tốn nhiều tài nguyên hơn. Chưa thử tìm mặt ở ảnh 320×240 có còn thấy mặt ở xa không.
 - Dây chuyền chưa tính đọc camera, Linux và phần tự đi chạy cùng lúc.
 - Các thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
