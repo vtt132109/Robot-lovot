@@ -12,6 +12,7 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 - Việc 4 (`python/nhan_dien.py`): so với 5 người, dưới ngưỡng thì báo "người lạ". Ngưỡng gọi tên là **0,5** (`NGUONG_GOI_TEN`), vì 0,363 làm vài người lạ bị gọi nhầm. Thử trên ảnh chưa dùng: đúng tên 115/119, không gọi sai tên ai, nhầm 0/300 người lạ. Điểm yếu: **người nhà giống nhau** (chị ruột của một người đã đăng ký được 0,47–0,51, sát ngưỡng), cần nhớ khi dùng cho gia đình thật.
   - Người dùng đã chạy webcam thật: tìm được mặt trên màn hình điện thoại, nhưng ảnh Serena Williams chụp nhiều năm sau ảnh đăng ký chỉ được 0,29 nên ra "người lạ". Thử lại theo hướng dẫn dùng ảnh cùng thời thì người dùng báo đã nhận ra. Người dùng tự đứng trước webcam thì ra đúng "người lạ". Thử tên nên dùng ảnh khoảng 2000–2006. Với gia đình thật: đăng ký bằng ảnh mới, chụp bằng chính camera của robot. Không hạ ngưỡng để chữa lỗi này.
 - Việc 5 (`python/tu_nho.py`): bấm `n` để nhớ người trước webcam, máy đợi mặt đủ rõ, lấy 5 mẫu rồi hỏi tên. Lưu 5 dãy số mỗi lần nhớ vào `data/da-nho.npz`, **không lưu ảnh** (đổi mạng thì phải nhớ lại từ đầu). Xóa: `python\tu_nho.py xoa Ten`. Người dùng đã thử webcam thật: máy nhớ rồi gọi đúng tên. Lưu 5 dãy số và lấy dãy giống nhất, ngưỡng 0,5: đúng 164/169, nhầm 0/300 người lạ, ngang với một dãy trung bình (166/169). Chưa làm: tự thêm mẫu cho người quen, giới hạn 20 mẫu mỗi người.
+- Việc 6 (`python/tim_diem.py`): bước đầu của phần tự đi. Đọc hình EuRoC `V1_01_easy` (camera trái, 2.912 hình 752×480, 20 hình/giây), tìm tối đa 500 điểm ORB mỗi hình rồi vẽ lên. Thử 728 hình: trung bình 493 điểm, khoảng 6 ms trên laptop. Dùng ORB của OpenCV, chưa tự viết. Chưa so điểm giữa hai hình, chưa tính vị trí.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
@@ -239,6 +240,8 @@ HW = FPGA (khối HLS hoặc DPU). SW = ARM. Đây là **giả thuyết ban đ�
 | Nhận lại chỗ cũ               | SW             | Hiếm khi chạy, để ở luồng riêng        |
 
 - [Chốt] EKF **kiểu MSCKF**: không đưa điểm mốc vào trạng thái bộ lọc. EKF thường chỉ kham được khoảng 20 điểm mốc vì chi phí tăng theo bình phương (B4 tr. 3).
+  - Tra thêm 01/01/2027, với 1 camera + IMU: [OpenVINS](https://github.com/rpng/open_vins) (MSCKF, mã nguồn mở GPL-3.0) sai số trung bình 0,160 m, VINS-Mono 0,187 m, đều tắt nhận lại chỗ cũ, trung bình 8 bài của EuRoC ([bảng II](https://arxiv.org/html/2610.41671v1)). Vậy MSCKF bản mới không thua cách tối ưu; con số 0,414 m trong bài B6 là bản cũ. Chưa tìm thấy số đo OpenVINS trên KV260.
+  - Có bài đưa VINS-Mono sửa đổi (1 camera + IMU + đo từ bánh xe) lên [Zynq-7020](https://iopscience.iop.org/article/10.1088/1742-6596/1453/1/012091), cùng dòng chip với PYNQ-Z1: FPGA tìm và theo dõi điểm bằng KLT 20 hình/giây, ARM tính vị trí 7 lần/giây; 28.767 LUT (54%), 69 DSP (31%), 2,742 W (tr. 7). Khối này nhỏ hơn ORB + so khớp của eSLAM (56.954 LUT), nên cân nhắc KLT khi chốt bảng HW/SW.
 - [Chốt] Có bước **nhận lại chỗ cũ** để sửa sai số tích lũy. Khi bỏ cả bước này lẫn local BA, sai số một phòng tăng từ 4,3 lên 20,2 cm (C7 tr. 9).
 
 ### Robot
@@ -258,9 +261,12 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 - [Đề xuất] Cảm biến khoảng cách rẻ tiền chỉ để tránh va chạm, không đưa vào SLAM.
 - Camera và IMU phải có dấu thời gian trên **cùng một đồng hồ**, và phải hiệu chuẩn trước khi dùng.
 - Lúc chưa có robot: dùng bộ dữ liệu EuRoC (camera 20 Hz, IMU 200 Hz).
-- [Đề xuất, 01/01/2027] Dùng **2 camera**, chưa mua, hỏi thầy có cấp không trước:
-  - Tự đi: global shutter (chụp cả hình cùng lúc), đen trắng, góc rộng. Ví dụ [OV9281 bản USB](https://www.waveshare.com/product/modules/ov9281-1mp-usb-camera-a.htm), khoảng 26 USD. Bản USB khó khớp giờ với IMU; muốn khớp thật thì phải nối camera thẳng vào FPGA. Ứng dụng mẫu của KV260 [hỗ trợ sẵn AR0144](https://xilinx.github.io/kria-apps-docs/kv260/2022.1/build/html/docs/integrating_new_sensors.html).
-  - Nhận mặt: webcam USB màu bình thường.
+- [Chốt, thầy quyết 01/01/2027] Chỉ **1 camera + 1 IMU**, vì số cổng của kit có hạn. Camera **dùng chung** cho nhận mặt và tự đi. Không dùng camera đôi.
+- [Đề xuất, 01/01/2027] Vì dùng chung nên camera cần: có **màu**, **global shutter** (chụp cả hình cùng lúc), ít nhất 1280×800, góc ngang khoảng 70–80 độ. Ví dụ [Arducam B0385, cảm biến OV9782](https://www.newegg.com/arducam-b0385-usb/p/1EF-022M-00058), USB, khoảng 90 USD. Chưa mua, hỏi thầy có cấp không trước, chưa thử trên board nào.
+  - Một luồng hình chia hai đường: bản xám thu nhỏ cho tự đi, bản màu đủ cỡ để cắt mặt.
+  - Tự tính: góc 70 độ, mặt rộng 15 cm, đứng cách 2 m thì mặt rộng khoảng 69 điểm ảnh ở hình rộng 1280, chỉ 34 ở hình rộng 640. Mạng nhận mặt cần ảnh 112×112, nên phải cắt mặt từ hình lớn.
+  - Góc càng rộng càng tốt cho tự đi nhưng mặt càng nhỏ.
+  - Bản USB khó khớp giờ với IMU; muốn khớp thật thì phải nối camera thẳng vào FPGA.
 
 ### Thời gian [Đề xuất]
 
@@ -370,7 +376,7 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 - Server của thầy (mượn lúc nào cũng được): chạy Linux (người dùng báo 01/01/2027). Chưa biết loại GPU, bộ nhớ GPU, ổ cứng trống.
 - Khi nào có KV260, khung và động cơ (hạn nộp: không có).
 - Bộ ảnh để train: chưa kiểm tra nguồn tải và điều kiện sử dụng.
-- Cảm biến cho SLAM: chốt khi bắt đầu 1B. Một camera + IMU khó khởi tạo khi robot chạy chậm trên sàn phẳng, tác giả ORB-SLAM3 khuyên dùng camera đôi (B6 tr. 16); thêm encoder bánh xe cũng là một lựa chọn.
+- Encoder bánh xe: hỏi thầy động cơ được cấp có không. Với 1 camera + IMU, robot chạy thẳng đều hoặc cua đều thì không biết đúng quãng đường; thêm encoder thì biết được ([VINS on wheels](https://experts.umn.edu/en/publications/vins-on-wheels/)). Encoder không tốn cổng camera.
 - Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
 - Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8.
 - "Fessi file" trong ghi chép gốc: tạm hiểu là _feasible_ (tính khả thi).

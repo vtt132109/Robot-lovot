@@ -1,0 +1,84 @@
+# VIỆC 6: đọc hình của bộ EuRoC, tìm các điểm dễ nhận ra và vẽ lên.
+#
+# Đây là bước đầu của phần tự đi. Điểm dễ nhận ra thường là góc bàn, góc tranh, mép cửa...
+# Khi camera di chuyển, các điểm này trôi đi trên hình. Nhìn chúng trôi thế nào
+# thì sau này tính được camera đã di chuyển ra sao. File này mới chỉ TÌM điểm, chưa tính vị trí.
+#
+# Hình nằm ở data/euroc/V1_01_easy/mav0/cam0/data (cam0 là camera bên trái).
+# Chạy:  .venv\Scripts\python.exe python\tim_diem.py
+# Muốn thoát: bấm vào cửa sổ hình rồi nhấn phím q.
+
+import sys    # dừng chương trình và báo lỗi
+import time   # đo thời gian
+
+import cv2    # OpenCV, thư viện xử lý ảnh
+
+from tim_mat import THU_MUC_DU_AN, XANH_LA   # dùng lại 2 thứ đã có ở việc 1
+
+
+THU_MUC_HINH = THU_MUC_DU_AN / "data" / "euroc" / "V1_01_easy" / "mav0" / "cam0" / "data"
+SO_DIEM = 500     # lấy tối đa 500 điểm mỗi hình, đúng mức ghi trong plan
+MS_MOI_HINH = 50  # camera của EuRoC chụp 20 hình mỗi giây, tức là 50 ms một hình
+
+
+def tim_diem(bo_tim_diem, hinh):
+    """Đầu vào: một hình đen trắng. Đầu ra: danh sách điểm và mô tả của từng điểm.
+
+    Mỗi điểm có vị trí (x, y) trên hình. Mô tả là 32 số (256 bit) tả vùng quanh điểm đó,
+    để hình sau nhận ra đúng điểm này. Bước này chưa dùng tới mô tả.
+    """
+    # None ở đây nghĩa là tìm trên cả hình, không chừa vùng nào.
+    diem, mo_ta = bo_tim_diem.detectAndCompute(hinh, None)
+    return diem, mo_ta
+
+
+def ve_diem(hinh, diem):
+    """Trả về hình màu, mỗi điểm tìm được là một vòng tròn nhỏ màu xanh."""
+    # Hình gốc đen trắng, phải đổi sang hình 3 màu thì mới vẽ màu xanh lên được.
+    hinh_mau = cv2.cvtColor(hinh, cv2.COLOR_GRAY2BGR)
+    for d in diem:
+        x, y = d.pt   # pt là viết tắt của point: vị trí của điểm, là số lẻ
+        cv2.circle(hinh_mau, (round(x), round(y)), 3, XANH_LA, 1)  # bán kính 3, nét dày 1
+    return hinh_mau
+
+
+def main():
+    # glob("*.png") là lấy mọi file đuôi .png. Tên file là giờ chụp (tính bằng nano giây),
+    # nên sorted (xếp theo tên) cũng là xếp đúng thứ tự thời gian.
+    cac_file = sorted(THU_MUC_HINH.glob("*.png"))
+    if not cac_file:
+        sys.exit(f"Không thấy hình nào trong: {THU_MUC_HINH}")
+
+    # ORB là cách tìm điểm đã chọn trong plan: nhanh và hợp với FPGA.
+    bo_tim_diem = cv2.ORB_create(SO_DIEM)
+    tong_ms = 0
+
+    # enumerate vừa đếm vừa lấy từng file. start=1 là đếm từ 1.
+    for so_thu_tu, file in enumerate(cac_file, start=1):
+        bat_dau = time.perf_counter()
+        hinh = cv2.imread(str(file), cv2.IMREAD_GRAYSCALE)   # đọc hình dạng đen trắng
+        if hinh is None:   # file hỏng hoặc giải nén thiếu
+            sys.exit(f"Không đọc được hình: {file}")
+
+        truoc_khi_tim = time.perf_counter()
+        diem, _ = tim_diem(bo_tim_diem, hinh)
+        ms = (time.perf_counter() - truoc_khi_tim) * 1000    # đổi giây ra mili giây
+        tong_ms += ms
+
+        hinh_mau = ve_diem(hinh, diem)
+        cv2.putText(hinh_mau, f"{so_thu_tu}/{len(cac_file)}  {len(diem)} diem  {ms:.1f} ms",
+                    (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, XANH_LA, 2)
+        cv2.imshow("Tim diem - nhan q de thoat", hinh_mau)
+
+        # Trừ đi thời gian đã dùng để video chạy gần đúng tốc độ thật. Ít nhất phải chờ 1 ms.
+        da_dung = (time.perf_counter() - bat_dau) * 1000
+        if cv2.waitKey(max(1, int(MS_MOI_HINH - da_dung))) == ord("q"):
+            break
+
+    cv2.destroyAllWindows()
+    print(f"Da xem {so_thu_tu} hinh, tim diem trung binh {tong_ms / so_thu_tu:.1f} ms moi hinh")
+
+
+# Chỉ chạy main khi mở trực tiếp file này, không chạy khi file khác import nó.
+if __name__ == "__main__":
+    main()

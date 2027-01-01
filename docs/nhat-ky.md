@@ -56,6 +56,13 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Chạy trên ARM của PYNQ-Z1, cũng giống hệt Python: 36,8 ms với `-O2`, 21,1 ms khi bật tối ưu cao hơn. Bản giả lập FPGA là 3,07 ms.
    - Trên cùng ARM đó, OpenCV đổi cỡ chỉ mất 3,8 ms, còn đổi xám + làm mờ mất 21,7 ms.
    - Tách phần đọc file, so sánh, đo giờ ra `c/chung.h` để hai khối dùng chung. Chạy lại khối đổi xám + làm mờ vẫn đúng.
+10. **Bắt đầu phần tự đi: đọc hình và tìm điểm** (`python/tim_diem.py`)
+   - Tải Vicon Room 1 của bộ EuRoC (5,76 GB, trang chính thức ETH Zurich, chỉ cho dùng phi thương mại), giải nén bài dễ `V1_01_easy`. Dữ liệu để trong `data/`, không đưa lên GitHub.
+   - Tìm trung bình 493 điểm mỗi hình, khoảng 6 ms trên laptop. Chưa tính vị trí.
+11. **Thầy chốt cảm biến: 1 camera + 1 IMU**, vì số cổng của kit có hạn. Camera dùng chung cho nhận mặt và tự đi.
+   - Tìm thuật toán phù hợp: MSCKF (OpenVINS, sai số 0,160 m) và VINS-Mono (0,187 m), đo trên EuRoC. Nghiêng về MSCKF.
+   - Có bài đã đưa VINS-Mono sửa đổi lên Zynq-7020, cùng dòng chip với PYNQ-Z1.
+   - Camera dùng chung nên có màu, chụp cả hình cùng lúc, ít nhất 1280×800. Chưa mua.
 
 ### Vướng mắc và cách xử lý
 
@@ -64,6 +71,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 ### Học được
 
 - Code viết kiểu dây chuyền cho FPGA có thể rất chậm trên ARM (đổi cỡ: 21,1 ms, OpenCV chỉ 3,8 ms). Muốn biết có nên đưa lên FPGA không thì phải so với cách viết tốt nhất cho ARM.
+- 1 camera + 1 IMU khó biết đúng quãng đường khi robot chạy thẳng đều. Thêm encoder bánh xe thì khắc phục được.
 - Các khối chạy cùng lúc thì phải cẩn thận thứ tự: báo "xong" rồi mới sửa dữ liệu là bên kia có thể đọc nhầm.
 - DPU không chạy hết tốc độ lý thuyết: tính từ bảng của AMD, mạng nhỏ kiểu MobileNet chỉ đạt khoảng 17–40%.
 - Chạy kiểu dây chuyền thì 2 khối chỉ mất gần bằng thời gian của 1 khối (3,08 ms thay vì khoảng 6,2 ms).
@@ -72,6 +80,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 ### Chưa làm
 
 - Phần C mới có 2 khối: đổi xám + làm mờ, đổi cỡ. Chưa đưa khối nào lên FPGA.
+- Chưa biết động cơ được cấp có encoder không.
 - Chưa chốt cỡ DPU: B512 cần thu nhỏ ảnh mới an toàn, B1152 tốn nhiều tài nguyên hơn. Chưa thử tìm mặt ở ảnh 320×240 có còn thấy mặt ở xa không.
 - Dây chuyền chưa tính đọc camera, Linux và phần tự đi chạy cùng lúc.
 - Các thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
