@@ -59,7 +59,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
 2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
-3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: mới xong đổi xám + làm mờ (`c/xam_mo.c`), chạy trên laptop.
+3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: mới xong đổi xám + làm mờ (`c/xam_mo.c`), chạy trên laptop và trên ARM của PYNQ-Z1.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -178,7 +178,9 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - File `.h` chứa khối dùng chung (`chung.h`, `doi_co.h`, `gia_lap.h`), file `.cpp` là chương trình chạy.
 - **Khối C đầu tiên: đổi xám + làm mờ** (`c/xam_mo.c`, 01/01/2027). Giống hệt Python từng điểm (0/307.200 điểm lệch), thử thêm 7 loại ảnh khác cũng vậy.
   - Chạy: `wsl -d Lovot -- bash -c "gcc -O2 c/xam_mo.c -o /tmp/xam_mo_c && /tmp/xam_mo_c"`.
-  - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms. Chưa đo trên ARM của board, chưa đưa lên FPGA.
+  - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms.
+  - Trên ARM của PYNQ-Z1 (1 nhân Cortex-A9), cũng giống hệt Python: 6,92 + 11,90 = **18,8 ms** với `-O2`, 3,66 + 10,5 = **14,2 ms** với `-O3 -mcpu=cortex-a9 -mfpu=neon`. Mức dành cho xử lý ảnh + đặc trưng của SLAM là 10 ms, nên ARM này không kịp. Bản giả lập FPGA là 3,08 ms. Chưa đưa lên FPGA thật.
+  - Chạy lại trên board: mở Terminal trong Jupyter, `cd /home/xilinx/jupyter_notebooks/xam_mo_c && ./xam_mo .`
   - Vẫn chỉ nhớ 2 hàng ảnh như bản SystemC, để sau này đưa qua Vitis HLS.
 - Đây là số đo trên **laptop**, chỉ để biết khối nào nặng. ARM trên KV260 sẽ chậm hơn, DPU thì phải đo riêng.
 - Ước lượng để bắt đầu mô phỏng: khối FPGA xử lý mỗi nhịp 1 điểm ảnh thì hình 640×480 mất khoảng 3,1 ms ở 100 MHz, 1,5 ms ở 200 MHz, nằm trong mức 5 ms của khối đổi cỡ.
