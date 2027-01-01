@@ -59,7 +59,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
 2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
-3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC và chạy được ví dụ, chưa viết khối nào.
+3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Khối đổi xám + làm mờ đã xong (`systemc/xam_mo.cpp`). Chưa viết: đổi cỡ, khối giả lập độ trễ cho DPU và ARM, ghép cả dây chuyền.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -126,6 +126,11 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 - **Công cụ SystemC** (31/12/2026): Ubuntu 24.04 trong WSL, tên `Lovot`, nằm ở `D:\WSL\Lovot`, có g++ 13.3 và SystemC 2.3.4. Luôn gọi bằng `wsl -d Lovot`.
   - Cài lại: `wsl --install Ubuntu-24.04 --name Lovot --location D:\WSL\Lovot --no-launch`, rồi `wsl -d Lovot -u root -- bash -c "apt-get update && apt-get install -y g++ libsystemc-dev"`.
   - Chạy thử, đứng ở thư mục dự án: `wsl -d Lovot -- bash -c "g++ systemc/vi_du.cpp -o /tmp/vi_du -lsystemc && /tmp/vi_du"`.
+- **Khối SystemC đầu tiên: đổi xám + làm mờ** (`systemc/xam_mo.cpp`, 01/01/2027). Giống hệt Python từng điểm (0/307.200 điểm lệch), thử thêm ảnh ngẫu nhiên, trắng hết và kẻ sọc cũng vậy.
+  - Chạy: `wsl -d Lovot -- bash -c "g++ -O2 systemc/xam_mo.cpp -o /tmp/xam_mo -lsystemc && /tmp/xam_mo"`. Phải biên dịch lại mỗi lần, vì `/tmp` bị dọn khi WSL tắt.
+  - Thời gian giả lập cho ảnh 640×480: 3,08 ms ở 100 MHz, 1,54 ms ở 200 MHz. Hai khối chạy cùng lúc nên gần bằng thời gian của một khối; chạy lần lượt thì khoảng 6,2 ms.
+  - Khối làm mờ chỉ nhớ 2 hàng ảnh (1.280 byte), không nhớ cả ảnh (307.200 byte).
+  - Giả định mỗi khối xử lý 1 điểm mỗi nhịp và bộ nhớ luôn đưa kịp dữ liệu. Nếu thực tế chậm hơn 65% (mức xấu nhất ở bài D2) thì khoảng 5,1 ms ở 100 MHz.
 - Đây là số đo trên **laptop**, chỉ để biết khối nào nặng. ARM trên KV260 sẽ chậm hơn, DPU thì phải đo riêng.
 - Ước lượng để bắt đầu mô phỏng: khối FPGA xử lý mỗi nhịp 1 điểm ảnh thì hình 640×480 mất khoảng 3,1 ms ở 100 MHz, 1,5 ms ở 200 MHz, nằm trong mức 5 ms của khối đổi cỡ.
 - Số đo khớp với cách chia hiện tại: căn mặt và so sánh rất nhẹ nên để SW; hai mạng CNN nặng nhất nên để DPU.

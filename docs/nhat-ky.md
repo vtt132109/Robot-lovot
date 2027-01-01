@@ -3,6 +3,28 @@
 Ghi việc đã làm từng ngày, để cuối tuần lấy ra viết báo cáo cho thầy. Ngày mới nhất ở trên cùng.
 Repo công khai: không ghi tên thật người thân, mật khẩu hay địa chỉ mạng vào đây.
 
+## 01/01/2027
+
+**Tóm tắt:** viết xong khối SystemC đầu tiên, đổi xám + làm mờ, kết quả giống hệt bản Python.
+
+### Đã làm
+
+1. **Khối đổi xám + làm mờ bằng SystemC** (`systemc/xam_mo.cpp`)
+   - 4 khối nối nhau bằng hàng đợi, chạy cùng lúc như dây chuyền: đọc ảnh → đổi xám → làm mờ → nhận kết quả.
+   - So với Python: 0/307.200 điểm lệch. Ảnh ngẫu nhiên, trắng hết, kẻ sọc cũng giống hệt.
+   - Cố tình sửa sai 1 điểm trong đáp án thì chương trình phát hiện được.
+   - Thời gian giả lập: 3,08 ms mỗi ảnh ở 100 MHz, 1,54 ms ở 200 MHz.
+
+### Học được
+
+- Chạy kiểu dây chuyền thì 2 khối chỉ mất gần bằng thời gian của 1 khối (3,08 ms thay vì khoảng 6,2 ms).
+- Làm mờ 3×3 chỉ cần nhớ 2 hàng ảnh (1.280 byte) thay vì cả ảnh (307.200 byte).
+
+### Chưa làm
+
+- SystemC cho khối đổi cỡ, khối giả lập độ trễ của DPU và ARM, ghép cả dây chuyền khuôn mặt.
+- Thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
+
 ## 31/12/2026
 
 **Tóm tắt:** chốt plan, viết xong phần khuôn mặt bằng Python trên laptop (tìm mặt, so mặt, đăng ký, gọi tên), cài xong board PYNQ-Z1 và cho nó tìm mặt trên hình lấy từ dây HDMI.
@@ -81,4 +103,4 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 - Model YuNet, SFace, bộ ảnh LFW, hệ PYNQ và bài mẫu HDMI là đồ có sẵn, không phải tự làm.
 - Code và phần dò lỗi có Claude hỗ trợ.
 - Ảnh chụp các bước HDMI: `data/chup-hdmi-in/` (chỉ có trên máy).
-- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`, `27ca9d5`, `38308f9`, `4e21edd`.
+- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`, `27ca9d5`, `38308f9`, `4e21edd`, `2d25eb9`.
