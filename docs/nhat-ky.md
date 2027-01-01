@@ -53,6 +53,8 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 9. **Khối C thứ hai: đổi cỡ** (`c/doi_co.c`), thu nhỏ 640×480 xuống 320×240
    - Giống hệt Python (0/230.400 giá trị lệch). Thử 6 cỡ ảnh × 4 loại ảnh đều đúng.
    - Thời gian trên laptop: 1,46 ms, bản Python là 8,2 ms.
+   - Chạy trên ARM của PYNQ-Z1, cũng giống hệt Python: 36,8 ms với `-O2`, 21,1 ms khi bật tối ưu cao hơn. Bản giả lập FPGA là 3,07 ms.
+   - Trên cùng ARM đó, OpenCV đổi cỡ chỉ mất 3,8 ms, còn đổi xám + làm mờ mất 21,7 ms.
    - Tách phần đọc file, so sánh, đo giờ ra `c/chung.h` để hai khối dùng chung. Chạy lại khối đổi xám + làm mờ vẫn đúng.
 
 ### Vướng mắc và cách xử lý
@@ -61,6 +63,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Học được
 
+- Code viết kiểu dây chuyền cho FPGA có thể rất chậm trên ARM (đổi cỡ: 21,1 ms, OpenCV chỉ 3,8 ms). Muốn biết có nên đưa lên FPGA không thì phải so với cách viết tốt nhất cho ARM.
 - Các khối chạy cùng lúc thì phải cẩn thận thứ tự: báo "xong" rồi mới sửa dữ liệu là bên kia có thể đọc nhầm.
 - DPU không chạy hết tốc độ lý thuyết: tính từ bảng của AMD, mạng nhỏ kiểu MobileNet chỉ đạt khoảng 17–40%.
 - Chạy kiểu dây chuyền thì 2 khối chỉ mất gần bằng thời gian của 1 khối (3,08 ms thay vì khoảng 6,2 ms).
@@ -68,7 +71,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Chưa làm
 
-- Phần C mới có 2 khối: đổi xám + làm mờ, đổi cỡ. Khối đổi cỡ chưa đo trên ARM của PYNQ-Z1. Chưa đưa khối nào lên FPGA.
+- Phần C mới có 2 khối: đổi xám + làm mờ, đổi cỡ. Chưa đưa khối nào lên FPGA.
 - Chưa chốt cỡ DPU: B512 cần thu nhỏ ảnh mới an toàn, B1152 tốn nhiều tài nguyên hơn. Chưa thử tìm mặt ở ảnh 320×240 có còn thấy mặt ở xa không.
 - Dây chuyền chưa tính đọc camera, Linux và phần tự đi chạy cùng lúc.
 - Các thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.

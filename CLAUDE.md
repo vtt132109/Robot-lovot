@@ -59,7 +59,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
 2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
-3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: đã xong đổi xám + làm mờ (`c/xam_mo.c`, chạy trên laptop và ARM của PYNQ-Z1) và đổi cỡ (`c/doi_co.c`, mới chạy trên laptop).
+3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: đã xong đổi xám + làm mờ (`c/xam_mo.c`) và đổi cỡ (`c/doi_co.c`), đều đã chạy trên laptop và ARM của PYNQ-Z1. Chưa lên FPGA.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -183,7 +183,8 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - Chạy lại trên board: mở Terminal trong Jupyter, `cd /home/xilinx/jupyter_notebooks/xam_mo_c && ./xam_mo .`
   - Vẫn chỉ nhớ 2 hàng ảnh như bản SystemC, để sau này đưa qua Vitis HLS.
 - **Khối C thứ hai: đổi cỡ** (`c/doi_co.c`, 01/01/2027). Chạy giống khối trên, thay `xam_mo` bằng `doi_co`. Giống hệt Python (0/230.400 giá trị lệch); thử 6 cỡ ảnh × 4 loại ảnh đều đúng.
-  - Thời gian trên laptop: 1,46 ms. Chưa đo trên ARM của board, chưa đưa lên FPGA.
+  - Thời gian trên laptop: 1,46 ms. Trên ARM của PYNQ-Z1, cũng giống hệt Python: **36,8 ms** với `-O2`, **21,1 ms** với `-O3 -mcpu=cortex-a9 -mfpu=neon` (mức plan là 5 ms). Bản giả lập FPGA là 3,07 ms.
+  - Nhưng OpenCV 4.5.4 đổi cỡ trên chính ARM đó (1 luồng) chỉ mất **3,8 ms**, trong mức 5 ms. Còn đổi xám + làm mờ bằng OpenCV mất 21,7 ms, chậm hơn bản C tự viết. **Nhận xét:** đổi xám + làm mờ đáng đưa lên FPGA trước; đổi cỡ thì ARM có thể đủ, xem lại khi chốt bảng HW/SW. Mới thử một cỡ, thu nhỏ đúng một nửa.
   - Nhớ 1 hàng ảnh và đi qua mọi điểm ảnh như bản SystemC, để hợp với FPGA. Nếu cuối cùng để ở ARM thì nên viết kiểu khác: chỉ đọc đúng 4 điểm cần cho mỗi điểm mới.
   - Phần dùng chung (đọc file, so sánh, đo giờ) nằm ở `c/chung.h`. Chép lên board thì phải chép cả file này.
 - Đây là số đo trên **laptop**, chỉ để biết khối nào nặng. ARM trên KV260 sẽ chậm hơn, DPU thì phải đo riêng.
