@@ -96,18 +96,18 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
-2. Tự train mạng embedding (bước 1A-T): đã viết code. Hai lần train thật trên server đều hỏng (mạng bị sập), đang thử từng cách sửa 02/01/2027.
+2. Tự train mạng embedding (bước 1A-T): đã train xong 40 vòng trên server 02/01/2027, mạng chạy được nhưng còn kém SFace.
 3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: đã xong đổi xám + làm mờ (`c/xam_mo.c`) và đổi cỡ (`c/doi_co.c`), đều đã chạy trên laptop và ARM của PYNQ-Z1. Chưa lên FPGA.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
 **Thứ tự làm tiếp [Đề xuất, 02/01/2027]:** làm phần rủi ro trước, chưa mài kỹ thêm các khối nhỏ.
 
-1. Chọn cách train không bị sập, rồi mới train đủ vòng (khi người dùng bảo).
+1. Chọn cách train không bị sập, rồi train đủ vòng: đã xong 02/01/2027 (bước 1A-T).
 2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật.
 3. Viết phần theo dõi điểm bằng KLT: đã xong (việc 10), gần đạt mức mỗi hình có ít nhất 100 điểm đã sống từ 11 hình.
 4. Tính vị trí chỉ bằng IMU, bắt đầu từ vị trí và độ lệch đúng của EuRoC: đã xong và đạt (việc 11). Mức đề ra là khoảng 2 cm sau 0,5 giây, 7 cm sau 1 giây.
 5. Ghép hai phần thành MSCKF: đã xong và đạt (việc 12), sai số 9,5 cm trên một bài. Mức đề ra là dưới 0,5 m.
-6. Thử mạng ở dạng số nguyên (INT8) bằng Python. Trước khi mua camera: thử nhận mặt với ảnh mặt thu nhỏ.
+6. Thử mạng ở dạng số nguyên (INT8) bằng Python: đã xong (bước 1A-T). Thử nhận mặt với ảnh mặt thu nhỏ: đã xong (mục Cảm biến).
 
 - **Chưa biết có kịp giờ không:** tìm điểm, ghép, lọc trên laptop mất 28,4 ms. Nhân 20 như cách ước lượng ARM thì khoảng 570 ms, trong khi mức là 50 ms. Đây là code Python và ước lượng rất thô; phải viết bằng C rồi đo trên ARM mới biết.
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -167,8 +167,29 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - Chạy thử trên RTX 3050 với 153 người, 4.130 ảnh: 50 vòng hết khoảng 5 phút, loss từ hơn 40 xuống gần 0. Nhận đúng 41% cặp cùng người trên 300 người chưa thấy bao giờ, khi cho phép nhầm 1% cặp khác người. SFace được 98,5% với cùng cách chấm. Mạng thử này quá ít dữ liệu, **không dùng cho robot**.
   - Số vòng và tốc độ học ảnh hưởng nhiều: tốc độ 0,02 mà chỉ 15 vòng thì được 7%. Lên bộ lớn phải thử lại hai mức này.
   - Tắt ngang rồi train tiếp được. Phần đổi sang `.onnx` (việc 4) đã viết: `python/doi_onnx.py`. Phần đọc VFace10K đã viết: `python/tach_vface.py`, tách file `.lmdb` thành mỗi người một thư mục.
-  - **Đo trên server 01/01/2027:** VFace10K (452.454 ảnh, 10.000 người), lô 512, 1 vòng hết 175 giây, khoảng 2.590 ảnh/giây, dùng 8,7 GB bộ nhớ card. Vậy 40 vòng khoảng 2 tiếng. Ngày 02/01/2027 train thật hai lần đều hỏng; **chưa có mạng nào dùng được**.
-  - **Đã tìm ra một cách sửa không bị sập (02/01/2027):** thêm `--phat-co-dinh`, tức là coi phần phạt của ArcFace là số cố định lúc tính hướng sửa, như code gốc của nhóm ArcFace. Cùng cài đặt, vòng 7 nhận đúng 74,6% và còn đang lên, hai người khác nhau giống nhau 0,09; bản cũ 23,0% và 0,966. Mới thử 7 vòng, chưa train đủ 40 vòng. Đang thử riêng các cách khác để so.
+  - **Đo trên server 01/01/2027:** VFace10K (452.454 ảnh, 10.000 người), lô 512, 1 vòng hết 175 giây, khoảng 2.590 ảnh/giây, dùng 8,7 GB bộ nhớ card. Vậy 40 vòng khoảng 2 tiếng. Ngày 02/01/2027 train thật hai lần đầu đều hỏng (mạng bị sập), lần ba thì được.
+  - **Đã tìm ra một cách sửa không bị sập (02/01/2027):** thêm `--phat-co-dinh`, tức là coi phần phạt của ArcFace là số cố định lúc tính hướng sửa, như code gốc của nhóm ArcFace. Cùng cài đặt, vòng 7 nhận đúng 74,6% và còn đang lên, hai người khác nhau giống nhau 0,09; bản cũ 23,0% và 0,966. Mới thử 7 vòng.
+  - **Cách tốt nhất tới giờ: `--phong-to 32`** (hệ số phóng to của ArcFace là 32, không phải 64). Vòng 7 được 82,4%.
+  - **Đã train đủ 40 vòng bằng cách đó (02/01/2027):** nhận đúng **91,2%** (cho nhầm 1%, 300 người chưa thấy), SFace 98,5%. Không bị sập. Từ vòng 24 trở đi gần như không tăng nữa. Khoảng 2 tiếng 5 phút.
+  - **Việc 4 đã xong:** đổi sang `models/mat_tu_train.onnx` (4,0 MB, SFace 38,7 MB) rồi thử gọi tên 5 người, 144 ảnh, 300 người lạ:
+
+    | Mạng | Ngưỡng | Đúng tên | Gọi sai tên | Nhầm người lạ |
+    | --- | --- | --- | --- | --- |
+    | SFace | 0,5 | 140/144 | 0 | 1/300 |
+    | Tự train | 0,5 | 118/144 | 0 | 0/300 |
+    | Tự train | 0,42 | 135/144 | 0 | 4/300 |
+
+    Ngưỡng 0,42 chọn trên chính 300 người lạ này nên số có phần đẹp hơn thật. Ngưỡng dùng thật chưa chốt. `nhan_dien.py` và `tu_nho.py` vẫn dùng SFace.
+  - **Thử 8 bit (`python/thu_int8.py`, 02/01/2027):** giả lập cách làm tròn của DPU trên mạng 40 vòng, chưa chạy DPU thật.
+
+    | Dạng của mạng | Nhận đúng (cho nhầm 1%) |
+    | --- | --- |
+    | Số thực 32 bit | 91,2% |
+    | 8 bit, đổi thẳng | 4,1% |
+    | 8 bit, cân bằng kênh | 83,6% |
+    | 8 bit, cân bằng kênh + bù trung bình | **85,3%** |
+
+    Đổi thẳng bị hỏng vì các kênh trong một lớp to nhỏ chênh nhau hàng nghìn lần mà phải dùng chung một mức làm tròn. Hai cách sửa lấy từ [Data-Free Quantization](https://arxiv.org/abs/1906.04721), không cần train lại. Muốn mất ít hơn 6 điểm phần trăm thì phải train thêm một đoạn ở dạng 8 bit, chưa làm.
 - **5 người đóng vai người thân không phải là dữ liệu train.** Train cần bộ lớn có hàng nghìn người; mạng train trên ít người kém hơn hẳn (A7 tr. 6, 8).
 - Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet.
 - Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
@@ -460,5 +481,5 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 - Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
 - Encoder bánh xe: hỏi thầy động cơ được cấp có không. Với 1 camera + IMU, robot chạy thẳng đều hoặc cua đều thì không biết đúng quãng đường; thêm encoder thì biết được ([VINS on wheels](https://experts.umn.edu/en/publications/vins-on-wheels/)). Encoder không tốn cổng camera.
 - Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
-- Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8.
+- Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8 (giả lập: 91,2% còn 85,3%).
 - "Fessi file" trong ghi chép gốc: tạm hiểu là _feasible_ (tính khả thi).

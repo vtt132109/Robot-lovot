@@ -5,6 +5,8 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ## 02/01/2027
 
+**Tóm tắt:** phần tự đi đã ghép được camera với IMU, sai số 9,5 cm trên đoạn bay 58,6 m. Mạng nhận mặt tự train đã chạy được: nhận đúng 91,2%, còn kém SFace (98,5%).
+
 ### Đã làm
 
 1. **Loại cặp điểm ghép sai bằng RANSAC** (`python/loai_sai.py`), bước thứ ba của phần tự đi
@@ -32,17 +34,23 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Mặt rộng 33 điểm ảnh, khoảng 2 m với camera OV9281: gọi đúng tên 97% với ảnh màu, 94% với ảnh xám.
    - Dưới 28 điểm ảnh thì kém nhanh: ở 22 điểm ảnh, ảnh xám chỉ còn 60%.
    - Đây là ảnh thu nhỏ từ ảnh nét, camera thật sẽ kém hơn.
-8. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
+8. **Train xong mạng nhận mặt của riêng mình, 40 vòng trên server** (VFace10K, 452.454 ảnh, khoảng 2 tiếng 5 phút)
+   - Nhận đúng 91,2% khi cho nhầm 1%, SFace 98,5% với cùng cách chấm. Thử gọi tên 5 người: đúng 118/144, không nhầm ai trong 300 người lạ; SFace đúng 140/144, nhầm 1.
+   - File mạng 4,0 MB, SFace 38,7 MB.
+9. **Thử mạng đó ở dạng số 8 bit** (`python/thu_int8.py`), vì DPU của KV260 chỉ tính số 8 bit
+   - Đổi thẳng thì hỏng, còn 4,1%. Thêm hai cách sửa, không cần train lại, thì được 85,3%.
+   - Mới giả lập trên laptop, chưa chạy trên DPU thật.
+10. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
 
 ### Vướng mắc và cách xử lý
 
-- **Train thật 40 vòng trên VFace10K bị hỏng, chưa xong.** Lần 1: nhận đúng lên 54,2% ở vòng 4 rồi tụt còn 23,0% ở vòng 7, vì mặt ai cũng ra gần cùng một dãy số (khác người giống nhau 0,966). Lần 2, sau khi sửa lớp cuối: loss ra số vô hạn ngay vòng 1.
+- **Hai lần đầu train thật 40 vòng trên VFace10K đều bị hỏng** (lần ba thì được, xem dưới). Lần 1: nhận đúng lên 54,2% ở vòng 4 rồi tụt còn 23,0% ở vòng 7, vì mặt ai cũng ra gần cùng một dãy số (khác người giống nhau 0,966). Lần 2, sau khi sửa lớp cuối: loss ra số vô hạn ngay vòng 1.
 - Đọc lại tài liệu thì đây là lỗi đã biết của MobileFaceNet khi train thẳng bằng ArcFace:
   - [AirFace](https://arxiv.org/abs/1907.12256): dãy 128 số, train thẳng thì hỏng sau khoảng 1.600 bước, phải train softmax (không phạt) trước.
   - [CurricularFace](https://arxiv.org/abs/2004.00288): trên CASIA-WebFace, góc phạt 0,5 thì hỏng ở khoảng bước 2.400; góc 0,45 thì chạy được, LFW 99,10%.
   - [Code của nhóm ArcFace](https://github.com/deepinsight/insightface/tree/master/recognition/arcface_torch): chặn bước sửa ở mức 5, mấy lớp cuối tính bằng số 32 bit, dãy 512 số.
 
-- **Tìm ra một cách sửa lỗi mạng bị sập.** Cách tính phạt của mình đúng công thức trong bài báo, nhưng khi các mặt đã hơi giống nhau thì nó đẩy chúng giống nhau thêm. Code gốc của nhóm ArcFace coi phần phạt là số cố định lúc tính hướng sửa. Làm theo thì vòng 7 được 74,6% và còn đang lên, bản cũ 23,0%. Chưa train đủ 40 vòng.
+- **Tìm ra một cách sửa lỗi mạng bị sập.** Cách tính phạt của mình đúng công thức trong bài báo, nhưng khi các mặt đã hơi giống nhau thì nó đẩy chúng giống nhau thêm. Code gốc của nhóm ArcFace coi phần phạt là số cố định lúc tính hướng sửa. Làm theo thì vòng 7 được 74,6% và còn đang lên, bản cũ 23,0%. Một cách khác còn tốt hơn: giảm hệ số phóng to của ArcFace từ 64 xuống 32, vòng 7 được 82,4%. Đã dùng cách này để train đủ 40 vòng.
 - **KLT mất điểm hàng loạt, có đoạn đúng 3 hình một lần.** Không phải do camera quay nhanh, mà do camera tự chỉnh sáng. Bù độ sáng trong từng ô thì hết: điểm sống lâu ít nhất từ 7 lên 90.
 
 ### Học được
