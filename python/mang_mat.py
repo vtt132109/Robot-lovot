@@ -53,8 +53,9 @@ class KhoiNoTat(nn.Module):
 class MobileFaceNet(nn.Module):
     """Đầu vào: nhiều ảnh mặt 3 x 112 x 112. Đầu ra: mỗi ảnh một dãy 128 số."""
 
-    def __init__(self):
+    def __init__(self, cuoi_32bit=False):
         super().__init__()
+        self.cuoi_32bit = cuoi_32bit   # tính 4 lớp cuối bằng số 32 bit, để số lớn không bị tràn
         cac_khoi = [lop_conv(3, 64, 3, 2, 1), lop_conv(64, 64, 3, 1, 1, nhom=64)]
 
         # Mỗi dòng: nở mấy lần, số kênh ra, lặp mấy khối, bước của khối đầu tiên.
@@ -76,7 +77,11 @@ class MobileFaceNet(nn.Module):
         self.chuoi = nn.Sequential(*cac_khoi)
 
     def forward(self, x):
-        return self.chuoi(x)
+        if not self.cuoi_32bit:
+            return self.chuoi(x)
+        x = self.chuoi[:-4](x)
+        with torch.autocast(x.device.type, enabled=False):   # tắt số 16 bit từ đây
+            return self.chuoi[-4:](x.float())
 
 
 class ArcFace(nn.Module):
@@ -87,8 +92,9 @@ class ArcFace(nn.Module):
     người đúng, nên mạng phải kéo ảnh cùng người lại thật sát nhau.
     """
 
-    def __init__(self, so_nguoi, goc_phat=0.5, phong_to=64.0):
+    def __init__(self, so_nguoi, goc_phat=0.5, phong_to=64.0, phat_co_dinh=False):
         super().__init__()
+        self.phat_co_dinh = phat_co_dinh
         self.dai_dien = nn.Parameter(torch.empty(so_nguoi, 128))  # Parameter: số sẽ được học
         nn.init.xavier_uniform_(self.dai_dien)                    # bắt đầu bằng số ngẫu nhiên
         self.goc_phat, self.phong_to = goc_phat, phong_to
@@ -104,6 +110,12 @@ class ArcFace(nn.Module):
         co_phat = cos_dung * math.cos(m) - sin_dung * math.sin(m)
         # Góc đã quá lớn thì cộng thêm sẽ vòng ngược lại, nên trừ thẳng một số cố định.
         co_phat = torch.where(cos_dung > -math.cos(m), co_phat, cos_dung - m * math.sin(m))
+
+        if self.phat_co_dinh:
+            # Số vẫn y như trên, nhưng lúc tính hướng sửa thì coi phần phạt là số cố định (detach).
+            # Code gốc của nhóm ArcFace làm vậy. Không có dòng này thì khi các mặt đã hơi giống nhau,
+            # loss lại khuyến khích mọi mặt giống nhau thêm, và mạng bị "sập".
+            co_phat = cos_dung + (co_phat - cos_dung).detach()
 
         # Thay điểm của người đúng bằng điểm đã bị phạt, rồi phóng to cho chênh lệch rõ hơn.
         diem = cos.scatter(1, nguoi[:, None], co_phat) * self.phong_to

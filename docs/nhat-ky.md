@@ -16,9 +16,29 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Đổi lại tìm điểm lâu hơn: 14,3 ms thay vì 6 ms.
 3. **Đọc IMU và vẽ cùng hình camera** (`python/doc_imu.py`)
    - Gia tốc trung bình đổi về hệ thật là 9,78 m/s², đúng bằng trọng lực, nên đọc đúng.
+4. **Theo dõi điểm qua nhiều hình bằng KLT** (`python/theo_doi.py`), tự viết
+   - Giống OpenCV khi chưa bù sáng. Bù sáng xong thì đúng hơn: 99,6% điểm so với 98,4%, chấm bằng vị trí thật.
+   - Mỗi hình có trung bình 138–188 điểm đã theo dõi được từ 11 hình. Ghép ORB nối tiếp chỉ được khoảng 29.
+   - Khoảng 94 ms mỗi hình trên laptop, chậm hơn OpenCV nhiều.
+5. **Tính vị trí chỉ bằng IMU** (`python/vi_tri_imu.py`), mượn đáp án làm chỗ bắt đầu, chưa ghép camera
+   - Lệch 1,1 cm sau 0,5 giây, 4,0 cm sau 1 giây, nhưng 1,4 m sau 5 giây.
+   - Không trừ độ lệch sẵn của IMU thì 5 giây lệch tới 21,4 m.
+6. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
+
+### Vướng mắc và cách xử lý
+
+- **Train thật 40 vòng trên VFace10K bị hỏng, chưa xong.** Lần 1: nhận đúng lên 54,2% ở vòng 4 rồi tụt còn 23,0% ở vòng 7, vì mặt ai cũng ra gần cùng một dãy số (khác người giống nhau 0,966). Lần 2, sau khi sửa lớp cuối: loss ra số vô hạn ngay vòng 1.
+- Đọc lại tài liệu thì đây là lỗi đã biết của MobileFaceNet khi train thẳng bằng ArcFace:
+  - [AirFace](https://arxiv.org/abs/1907.12256): dãy 128 số, train thẳng thì hỏng sau khoảng 1.600 bước, phải train softmax (không phạt) trước.
+  - [CurricularFace](https://arxiv.org/abs/2004.00288): trên CASIA-WebFace, góc phạt 0,5 thì hỏng ở khoảng bước 2.400; góc 0,45 thì chạy được, LFW 99,10%.
+  - [Code của nhóm ArcFace](https://github.com/deepinsight/insightface/tree/master/recognition/arcface_torch): chặn bước sửa ở mức 5, mấy lớp cuối tính bằng số 32 bit, dãy 512 số.
+
+- **Tìm ra một cách sửa lỗi mạng bị sập.** Cách tính phạt của mình đúng công thức trong bài báo, nhưng khi các mặt đã hơi giống nhau thì nó đẩy chúng giống nhau thêm. Code gốc của nhóm ArcFace coi phần phạt là số cố định lúc tính hướng sửa. Làm theo thì vòng 7 được 74,6% và còn đang lên, bản cũ 23,0%. Chưa train đủ 40 vòng.
+- **KLT mất điểm hàng loạt, có đoạn đúng 3 hình một lần.** Không phải do camera quay nhanh, mà do camera tự chỉnh sáng. Bù độ sáng trong từng ô thì hết: điểm sống lâu ít nhất từ 7 lên 90.
 
 ### Học được
 
+- Chỉ dùng IMU thì đúng trong khoảng 1 giây đầu, sau đó lệch rất nhanh vì sai số bị cộng dồn hai lần. Vì vậy phải ghép với camera.
 - IMU luôn có độ lệch sẵn: chỉ cộng dồn tốc độ xoay thì sau 1 giây đã lệch 4,53 độ. Trừ độ lệch đó đi thì còn 0,32 độ.
 
 ## 01/01/2027

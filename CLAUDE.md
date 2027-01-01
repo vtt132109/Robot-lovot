@@ -24,6 +24,24 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
   - Khoảng 14 ms trên laptop, OpenCV 2–4 ms. Cả tìm điểm, ghép, lọc: 28,4 ms. Trên ARM sẽ chậm hơn nhiều.
 - Việc 9 (`python/doc_imu.py`, 02/01/2027): đọc IMU của EuRoC (29.120 lần đo, 200 lần/giây) rồi vẽ tốc độ xoay và gia tốc dưới hình camera. Đối chiếu với vị trí thật: gia tốc trung bình 9,78 m/s², khớp trọng lực.
   - Cộng dồn tốc độ xoay trong 1 giây lệch trung bình 4,53 độ. Trừ độ lệch có sẵn của IMU (bias, lấy từ file đáp án) thì còn **0,32 độ**. Vậy phần tính vị trí phải tự ước lượng độ lệch này, không bỏ qua được.
+- Việc 10 (`python/theo_doi.py`, 02/01/2027): theo dõi điểm bằng KLT tự viết (ô 21×21, hình gốc và 3 hình thu nhỏ), nhiều nhất 200 điểm mỗi hình. Dò tới rồi dò ngược để kiểm tra, sau đó lọc bằng RANSAC của việc 8. Chưa tính vị trí.
+  - Chưa bù sáng thì giống OpenCV: 63 cặp hình, 7.764 điểm, một nửa số điểm lệch OpenCV dưới 0,001 điểm ảnh.
+  - **Phải bù sáng:** camera EuRoC tự chỉnh sáng, có đoạn 3 hình một lần, làm mất hàng loạt điểm. Đã bù độ sáng và độ tương phản trong từng ô. Ở đoạn khó nhất, số điểm sống từ 11 hình ít nhất là 90, trước đó 7.
+  - Chấm bằng vị trí thật, hai hình liên tiếp, trước khi lọc: 99,6% điểm lệch dưới 3 điểm ảnh, OpenCV 98,4%. Qua 10 hình thì sai số dồn lại, còn 73–97% tùy đoạn.
+  - 4 đoạn, mỗi đoạn 200 hình: trung bình 138–188 điểm sống từ 11 hình. Mức đề ra là luôn từ 100; đoạn khó có 11% số hình chưa đạt (thấp nhất 90).
+  - Chậm: khoảng 94 ms mỗi hình trên laptop, cả tìm điểm và lọc. Riêng phần dò một lượt: 51 ms, OpenCV 2,4 ms. Xoay hình 15 độ giữa hai hình thì dò sai nhiều.
+- Việc 11 (`python/vi_tri_imu.py`, 02/01/2027): tính vị trí chỉ bằng IMU, **chưa ghép camera**. Mượn đáp án của EuRoC làm chỗ bắt đầu (vị trí, hướng, vận tốc) và độ lệch sẵn của IMU (bias). Robot thật không có hai thứ này, phải tự ước lượng.
+  - Lệch so với vị trí thật, trung vị của 30 lần chạy:
+
+    | Sau | Đã trừ bias | Không trừ bias |
+    | --- | --- | --- |
+    | 0,5 giây | 1,1 cm, 0,16 độ | 8,4 cm, 2,28 độ |
+    | 1 giây | 4,0 cm, 0,31 độ | 39,3 cm, 4,59 độ |
+    | 2 giây | 16,4 cm, 0,64 độ | 2,0 m, 9,06 độ |
+    | 5 giây | 1,4 m, 1,61 độ | 21,4 m, 22,25 độ |
+
+  - Thử dữ liệu giả có lời giải đúng (đi vòng tròn 10 giây, đứng yên): lệch 0,01 mm và 0.
+  - Rất nhẹ: khoảng 0,35 ms cho 10 lần đo giữa hai hình, trên laptop.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
@@ -63,17 +81,27 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 | 1 | Tìm mặt, nhận người quen, báo người lạ | DPU chạy mạng, ARM so dãy số. Bản Python đã xong |
 | 1 | Tự nhớ người mới, mỗi người vài dãy số | ARM. Chưa có cảm biến chạm thì dùng phím bấm thay |
 | 2 | Camera và IMU đo cùng lúc | Khối FPGA tự viết |
-| 2 | Tự biết vị trí, làm bản đồ | FPGA tìm điểm đặc trưng, ARM chạy EKF |
+| 2 | Tự biết vị trí, làm bản đồ | FPGA tìm và theo dõi điểm, ARM chạy EKF |
 | 2 | Đi lại, tránh vật cản, tự về chỗ sạc | Chờ có khung và động cơ; vi điều khiển riêng lái động cơ |
 | 3 | Mắt màn hình, tiếng kêu, phản ứng khi được chạm | Để sau |
 
 Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
-2. Tự train mạng embedding (bước 1A-T): đã viết code và chạy thử trên laptop 01/01/2027, chưa train thật trên server.
+2. Tự train mạng embedding (bước 1A-T): đã viết code. Hai lần train thật trên server đều hỏng (mạng bị sập), đang thử từng cách sửa 02/01/2027.
 3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: đã xong đổi xám + làm mờ (`c/xam_mo.c`) và đổi cỡ (`c/doi_co.c`), đều đã chạy trên laptop và ARM của PYNQ-Z1. Chưa lên FPGA.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
+**Thứ tự làm tiếp [Đề xuất, 02/01/2027]:** làm phần rủi ro trước, chưa mài kỹ thêm các khối nhỏ.
+
+1. Chọn cách train không bị sập, rồi mới train đủ vòng (khi người dùng bảo).
+2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật.
+3. Viết phần theo dõi điểm bằng KLT: đã xong (việc 10), gần đạt mức mỗi hình có ít nhất 100 điểm đã sống từ 11 hình.
+4. Tính vị trí chỉ bằng IMU, bắt đầu từ vị trí và độ lệch đúng của EuRoC: đã xong và đạt (việc 11). Mức đề ra là khoảng 2 cm sau 0,5 giây, 7 cm sau 1 giây.
+5. Ghép hai phần thành MSCKF. Đạt khi sai số cả đường đi dưới 0,5 m.
+6. Thử mạng ở dạng số nguyên (INT8) bằng Python. Trước khi mua camera: thử nhận mặt với ảnh mặt thu nhỏ.
+
+- **Chưa biết có kịp giờ không:** tìm điểm, ghép, lọc trên laptop mất 28,4 ms. Nhân 20 như cách ước lượng ARM thì khoảng 570 ms, trong khi mức là 50 ms. Đây là code Python và ước lượng rất thô; phải viết bằng C rồi đo trên ARM mới biết.
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
 - **Rủi ro khi chỉ có camera + IMU:** định vị kém khi tối hoặc nhìn tường trơn, và khó thấy vật cản như kính hay chân ghế mảnh. Vì vậy vẫn cần cảm biến khoảng cách rẻ tiền để tránh va chạm (mục Cảm biến).
 
@@ -130,8 +158,9 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
 - **Việc 2 đã xong 01/01/2027:** `python/mang_mat.py` (MobileFaceNet bản ReLU, 1,0 triệu tham số, và ArcFace), `python/train_mat.py` (vòng lặp train), `python/cat_mat_lfw.py` (cắt mặt LFW để thử).
   - Chạy thử trên RTX 3050 với 153 người, 4.130 ảnh: 50 vòng hết khoảng 5 phút, loss từ hơn 40 xuống gần 0. Nhận đúng 41% cặp cùng người trên 300 người chưa thấy bao giờ, khi cho phép nhầm 1% cặp khác người. SFace được 98,5% với cùng cách chấm. Mạng thử này quá ít dữ liệu, **không dùng cho robot**.
   - Số vòng và tốc độ học ảnh hưởng nhiều: tốc độ 0,02 mà chỉ 15 vòng thì được 7%. Lên bộ lớn phải thử lại hai mức này.
-  - Tắt ngang rồi train tiếp được. Chưa viết phần đổi sang `.onnx` (để việc 4). Phần đọc VFace10K đã viết: `python/tach_vface.py`, tách file `.lmdb` thành mỗi người một thư mục.
-  - **Đo trên server 01/01/2027:** VFace10K (452.454 ảnh, 10.000 người), lô 512, 1 vòng hết 175 giây, khoảng 2.590 ảnh/giây, dùng 8,7 GB bộ nhớ card. Vậy 40 vòng khoảng 2 tiếng. Mới chạy 1 vòng để đo giờ, **chưa train thật**; tốc độ học cho lô 512 chưa thử.
+  - Tắt ngang rồi train tiếp được. Phần đổi sang `.onnx` (việc 4) đã viết: `python/doi_onnx.py`. Phần đọc VFace10K đã viết: `python/tach_vface.py`, tách file `.lmdb` thành mỗi người một thư mục.
+  - **Đo trên server 01/01/2027:** VFace10K (452.454 ảnh, 10.000 người), lô 512, 1 vòng hết 175 giây, khoảng 2.590 ảnh/giây, dùng 8,7 GB bộ nhớ card. Vậy 40 vòng khoảng 2 tiếng. Ngày 02/01/2027 train thật hai lần đều hỏng; **chưa có mạng nào dùng được**.
+  - **Đã tìm ra một cách sửa không bị sập (02/01/2027):** thêm `--phat-co-dinh`, tức là coi phần phạt của ArcFace là số cố định lúc tính hướng sửa, như code gốc của nhóm ArcFace. Cùng cài đặt, vòng 7 nhận đúng 74,6% và còn đang lên, hai người khác nhau giống nhau 0,09; bản cũ 23,0% và 0,966. Mới thử 7 vòng, chưa train đủ 40 vòng. Đang thử riêng các cách khác để so.
 - **5 người đóng vai người thân không phải là dữ liệu train.** Train cần bộ lớn có hàng nghìn người; mạng train trên ít người kém hơn hẳn (A7 tr. 6, 8).
 - Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet.
 - Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
@@ -176,10 +205,10 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
 
   - ARM 1 nhân, 2 mặt: lọc khung + căn mặt 6,8 ms (xấu nhất **11,2**, mức 10); so với 5 người 0,8 ms (xấu nhất 1,3).
   - "Xấu nhất" là nhân 1,65 (bài D2 tr. 12). Số in đậm là vượt mức.
-  - **Nhận xét:** B512 sát mức, không còn dư; B1152 dư nhiều. Nhưng B1152 cộng khối ORB cỡ eSLAM lại vượt trần LUT (mục Tài nguyên), nên chưa chốt cỡ DPU.
+  - **Nhận xét:** B512 sát mức, không còn dư; B1152 dư nhiều. Chưa giả lập B4096, cỡ sẽ thử trước (mục Tài nguyên).
   - Cách ước lượng DPU: số phép tính (tự đếm từ file ONNX: YuNet 0,516 tỉ, SFace 1,148 tỉ) chia cho tốc độ lý thuyết × hiệu suất. Hiệu suất tự tính từ [bảng AMD đo trên KV260](https://github.com/Xilinx/Vitis-AI/blob/v2.5/model_zoo/README.md) với B4096: MobileNetV1 39,5% (giống SFace), MobileNetV2 16,5% (giống YuNet).
   - Cách ước lượng ARM: số đo laptop × 20. Board dùng Cortex-A53 trong [bảng của OpenCV](https://github.com/opencv/opencv_zoo/blob/main/benchmark/README.md) chậm hơn laptop này khoảng 11–21 lần.
-  - Chưa chắc: B512/B1152 có cùng hiệu suất với B4096 không; một mạng tìm mặt khác trong bảng AMD chỉ đạt 8%; chưa kiểm tra YuNet và SFace có chạy hết được trên DPU không. Có KV260 thì đo lại và sửa số trong `systemc/gia_lap.h`.
+  - Chưa chắc: B512/B1152 có cùng hiệu suất với B4096 không; một mạng tìm mặt khác trong bảng AMD chỉ đạt 8%. Cột SFace coi như chạy hết trên DPU, mà điều này **nhiều khả năng sai** (mục Nhận diện khuôn mặt). Có KV260 thì đo lại và sửa số trong `systemc/gia_lap.h`.
 - **Ghép cả dây chuyền khuôn mặt** (`systemc/day_chuyen.cpp`, 01/01/2027). Chạy giống các khối trên, thay tên bằng `day_chuyen`. Thứ tự: đổi cỡ → tìm mặt → lọc khung, căn mặt → embedding tối đa 2 mặt → so với 5 người. Khối đổi cỡ chạy thật từng điểm ảnh, DPU và ARM chỉ giả lập thời gian.
 
   | Một lượt có 2 mặt (ms, mức 100) | Bình thường | Xấu nhất (× 1,65) |
@@ -242,22 +271,33 @@ HW = FPGA (khối HLS hoặc DPU). SW = ARM. Đây là **giả thuyết ban đ�
 | So với người thân, ngưỡng   | SW       | Chỉ 5 vector trung bình, tính rất nhanh      |
 | Đăng ký người mới           | SW       | Hiếm khi chạy                                |
 
+- [Chốt, 02/01/2027] **SFace dùng trên laptop; lên KV260 thì dùng mạng tự train.** Đổi mạng thì phải đăng ký lại mọi người và chỉnh lại ngưỡng.
+  - SFace có 27 lớp PReLU, không có trong bảng phép tính DPU hỗ trợ (UG1414), nên phải chạy trên ARM và DPU bị ngắt quãng. Mạng tự train chỉ có tích chập, ReLU và phép cộng.
+  - Lớp 7×7 gần cuối của mạng tự train vừa B4096, nhưng theo tính toán thì quá to cho B512 và B1152. Nếu dùng cỡ nhỏ thì cho hai lớp cuối chạy trên ARM (rất nhẹ), không phải train lại. Bước chuẩn hóa ảnh đầu vào cũng chạy trên ARM.
+  - YuNet: 6 lớp Sigmoid chạy trên ARM, phần còn lại hợp.
+  - Mới đối chiếu trên bảng, **chưa biên dịch thử mạng nào cho DPU**.
+
 ### SLAM camera + IMU
 
 | Khối                          | Chạy ở         | Lý do                                  |
 | ----------------------------- | -------------- | -------------------------------------- |
 | Ảnh xám, làm mờ, thu nhỏ tầng | HW (HLS)       | Lặp trên từng pixel                    |
-| Tìm góc (FAST), mô tả (ORB)   | HW (HLS)       | Phép tính trên bit, song song tốt      |
-| So khớp (khoảng cách Hamming) | HW nếu còn chỗ | Phép tính đều; thiếu tài nguyên thì SW |
+| Tìm góc (FAST)                | HW (HLS)       | Lặp trên từng pixel, song song tốt     |
+| Theo dõi điểm (KLT)           | HW nếu còn chỗ | Phép tính đều; thiếu tài nguyên thì SW |
+| Mô tả ORB + so khớp Hamming   | SW             | Chỉ để nhận lại chỗ cũ, hiếm khi chạy  |
 | Đọc và tích phân IMU          | SW             | Ít dữ liệu                             |
 | Loại điểm sai (RANSAC)        | SW             | Số vòng lặp thay đổi                   |
 | Ước lượng vị trí (EKF)        | SW             | Ma trận đổi kích thước, cần chính xác  |
 | Bản đồ điểm                   | SW             | Truy cập bộ nhớ không đều              |
 | Nhận lại chỗ cũ               | SW             | Hiếm khi chạy, để ở luồng riêng        |
 
+- [Chốt, 02/01/2027] **Theo dõi điểm bằng KLT** (dò xem từng điểm trôi đi đâu ở hình sau), **ORB chỉ để nhận lại chỗ cũ**. MSCKF cần một điểm được thấy qua nhiều hình.
+  - Đo trên `V1_01_easy`, 400 hình: ghép ORB nối tiếp (500 điểm) thì mỗi điểm sống trung bình 2,3 hình, mỗi hình chỉ có 29 điểm đã sống từ 11 hình. KLT (200 điểm): 28 hình và 168 điểm.
+  - Đổi lại, qua nhiều hình thì KLT hơi kém chính xác: 72% điểm lệch dưới 3 điểm ảnh, ORB 80–81%. Hai dòng này đo bằng KLT của OpenCV. Mới thử một bài bay chậm, chưa thử lúc quay nhanh hay hình nhòe.
+  - OpenVINS, S-MSCKF, VINS-Mono, Basalt đều dùng KLT. Việc 7 (ghép ORB) không bỏ, để dành cho bước nhận lại chỗ cũ. RANSAC của việc 8 vẫn dùng cho KLT.
 - [Chốt] EKF **kiểu MSCKF**: không đưa điểm mốc vào trạng thái bộ lọc. EKF thường chỉ kham được khoảng 20 điểm mốc vì chi phí tăng theo bình phương (B4 tr. 3).
   - Tra thêm 01/01/2027, với 1 camera + IMU: [OpenVINS](https://github.com/rpng/open_vins) (MSCKF, mã nguồn mở GPL-3.0) sai số trung bình 0,160 m, VINS-Mono 0,187 m, đều tắt nhận lại chỗ cũ, trung bình 8 bài của EuRoC ([bảng II](https://arxiv.org/html/2610.41671v1)). Vậy MSCKF bản mới không thua cách tối ưu; con số 0,414 m trong bài B6 là bản cũ. Chưa tìm thấy số đo OpenVINS trên KV260.
-  - Có bài đưa VINS-Mono sửa đổi (1 camera + IMU + đo từ bánh xe) lên [Zynq-7020](https://iopscience.iop.org/article/10.1088/1742-6596/1453/1/012091), cùng dòng chip với PYNQ-Z1: FPGA tìm và theo dõi điểm bằng KLT 20 hình/giây, ARM tính vị trí 7 lần/giây; 28.767 LUT (54%), 69 DSP (31%), 2,742 W (tr. 7). Khối này nhỏ hơn ORB + so khớp của eSLAM (56.954 LUT), nên cân nhắc KLT khi chốt bảng HW/SW.
+  - Có bài đưa VINS-Mono sửa đổi (1 camera + IMU + đo từ bánh xe) lên [Zynq-7020](https://iopscience.iop.org/article/10.1088/1742-6596/1453/1/012091), cùng dòng chip với PYNQ-Z1: FPGA tìm và theo dõi điểm bằng KLT 20 hình/giây, ARM tính vị trí 7 lần/giây; 28.767 LUT (54%), 69 DSP (31%), 2,742 W (tr. 7). Khối này nhỏ hơn ORB + so khớp của eSLAM (56.954 LUT).
 - [Chốt] Có bước **nhận lại chỗ cũ** để sửa sai số tích lũy. Khi bỏ cả bước này lẫn local BA, sai số một phòng tăng từ 4,3 lên 20,2 cm (C7 tr. 9).
 
 ### Robot
@@ -292,7 +332,7 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 | SLAM: ≤ 50 ms mỗi khung (20 Hz) | ms  | Khuôn mặt: ≤ 100 ms mỗi lượt (10 Hz) | ms  |
 | ------------------------------- | --- | ------------------------------------ | --- |
 | Xử lý ảnh + đặc trưng           | 10  | Đổi cỡ ảnh                           | 5   |
-| So khớp                         | 5   | Tìm mặt                              | 30  |
+| Theo dõi điểm (KLT)             | 5   | Tìm mặt                              | 30  |
 | IMU + RANSAC + EKF              | 20  | NMS + cắt mặt                        | 10  |
 | Bản đồ                          | 5   | Embedding, tối đa 2 mặt × 20 ms      | 40  |
 | Dự phòng                        | 10  | So sánh + dự phòng                   | 15  |
@@ -312,7 +352,9 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 | DDR4       | 4 GB     | —                  |
 
 - Hai bài báo về KV260 ghi 117.120 LUT (S01 tr. 5, S02 tr. 9). Vẫn nên đối chiếu datasheet DS987 trước khi dùng để quyết định.
-- DPU và các khối HLS dùng chung bảng này. [Chốt] Nhắm **DPU B512–B1152**:
+- DPU và các khối HLS dùng chung bảng này. [Chốt, 02/01/2027] Có KV260 thì **thử DPU B4096 trước**, vì bản dựng sẵn cho KV260 chỉ có cỡ này ([DPU-PYNQ](https://github.com/Xilinx/DPU-PYNQ): PYNQ 3.0, Vitis AI 2.5). Trước đó nhắm B512–B1152; muốn dùng cỡ nhỏ thì phải tự dựng.
+  - Kho DPU-PYNQ đã đóng, và AMD ghi tài liệu Vitis AI (UG1414) là đã lỗi thời. Nên tải sẵn công cụ về giữ, hỏi trước khi tải.
+  - B4096 dùng **hết UltraRAM**, vượt trần 75%. Cộng khối KLT 28.767 LUT thì khoảng 68% LUT, còn trong trần; cộng khối ORB cỡ eSLAM thì khoảng 92%, không được. Ước cỡ, vì khối KLT đo trên chip khác.
 
 | DPU trên KV260     | LUT    | DSP | BRAM | UltraRAM  | Nguồn     |
 | ------------------ | ------ | --- | ---- | --------- | --------- |
@@ -355,7 +397,7 @@ Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài l
 ### Kích thước tối đa (mảng cố định) [Đề xuất]
 
 - Ảnh SLAM 752×480 xám; ảnh khuôn mặt 640×480 màu.
-- 500 điểm đặc trưng mỗi khung, mô tả 256 bit. Đây là số điểm để so khớp, không phải số điểm trong EKF.
+- Theo dõi 200 điểm mỗi khung bằng KLT. Khi nhận lại chỗ cũ: 500 điểm ORB, mô tả 256 bit. Đây không phải số điểm trong EKF.
 - Tìm tối đa 5 mặt mỗi khung, chỉ nhận diện 2 mặt to nhất.
 - 5 người × tối đa 20 ảnh đăng ký, gộp thành 5 embedding trung bình.
 
