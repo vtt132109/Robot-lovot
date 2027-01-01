@@ -5,7 +5,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ## 01/01/2027
 
-**Tóm tắt:** viết xong hai khối SystemC đầu tiên (đổi xám + làm mờ, đổi cỡ), kết quả giống hệt bản Python.
+**Tóm tắt:** viết xong ba khối SystemC: đổi xám + làm mờ và đổi cỡ (giống hệt bản Python), cùng khối giả lập thời gian DPU và ARM.
 
 ### Đã làm
 
@@ -19,16 +19,28 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - So với Python: giống hệt. Thử 6 cỡ ảnh, mỗi cỡ 4 loại ảnh, đều đúng; không có lỗi tràn số.
    - Thời gian giả lập: 3,07 ms mỗi ảnh ở 100 MHz (plan cho phép 5 ms).
    - Tách phần hai khối cùng dùng ra `systemc/chung.h`.
+3. **Khối giả lập thời gian DPU và ARM** (`systemc/gia_lap.cpp`)
+   - Ước lượng từ số đo thật của AMD trên KV260 và của OpenCV trên board ARM cùng loại.
+   - DPU B512: tìm mặt 20,4 ms, embedding 18,9 ms mỗi mặt. Vừa đủ mức 30 và 20 ms, nhưng vượt nếu thực tế chậm hơn 65%.
+   - DPU B1152: 9,9 ms và 9,2 ms, trường hợp xấu vẫn đạt.
+   - ARM với 2 mặt: 7,6 ms.
+   - Cố tình làm sai giờ và làm mất việc thì chương trình phát hiện được.
 
 ### Học được
 
+- DPU không chạy hết tốc độ lý thuyết: tính từ bảng của AMD, mạng nhỏ kiểu MobileNet chỉ đạt khoảng 17–40%.
 - Chạy kiểu dây chuyền thì 2 khối chỉ mất gần bằng thời gian của 1 khối (3,08 ms thay vì khoảng 6,2 ms).
 - Làm mờ 3×3 chỉ cần nhớ 2 hàng ảnh (1.280 byte) thay vì cả ảnh (307.200 byte).
 
 ### Chưa làm
 
-- SystemC cho khối giả lập độ trễ của DPU và ARM, ghép cả dây chuyền khuôn mặt.
+- Ghép cả dây chuyền khuôn mặt trong SystemC, xem một lượt có nằm trong 100 ms không.
+- Chưa chốt cỡ DPU: B512 sát mức thời gian, B1152 tốn nhiều tài nguyên hơn.
 - Các thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
+
+### Ghi chú cho báo cáo
+
+- Commit trong ngày: `958fe71`, `06cce22`.
 
 ## 31/12/2026
 
