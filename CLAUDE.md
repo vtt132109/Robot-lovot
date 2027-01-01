@@ -59,7 +59,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
 2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
-3. Đưa phần khuôn mặt qua SystemC rồi C.
+3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC và chạy được ví dụ, chưa viết khối nào.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -108,10 +108,27 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 ## Để sau [Chốt là chưa làm bây giờ]
 
-**Trước khi sang SystemC:**
+**Trước khi sang SystemC (phần khuôn mặt): đã xong 31/12/2026.**
 
-- Tự viết khối đổi cỡ, đổi màu ảnh, khớp với OpenCV.
-- Lưu dữ liệu mẫu vào/ra và thời gian chạy của từng khối.
+- `python/khoi_anh.py`: tự viết khối đổi xám, làm mờ 3×3, đổi cỡ, chỉ dùng số nguyên. Chạy file này để so với OpenCV: đổi xám và làm mờ giống hệt, đổi cỡ lệch nhiều nhất 1/255.
+- `python/do_khoi.py`: lưu dữ liệu mẫu vào `data/mau/` (`.vao.bin`, `.ra.bin`, `mo-ta.txt`, `thoi-gian.csv`) và đo thời gian. Ảnh mẫu là `collins_1.jpg` (NASA), không dùng mặt người thân. Bản SystemC và C đọc `.vao.bin` rồi so với `.ra.bin`.
+
+| Khối | Dự định chạy ở | Laptop, thường gặp (ms) | Byte vào | Byte ra |
+| --- | --- | --- | --- | --- |
+| Đổi cỡ 640×480 → 320×240 (tự viết) | HW | 8,2 | 921.600 | 230.400 |
+| Đổi xám 640×480 (tự viết) | HW | 3,3 | 921.600 | 307.200 |
+| Làm mờ 640×480 (tự viết) | HW | 3,4 | 307.200 | 307.200 |
+| Tìm mặt 640×480, gồm cả NMS | HW (DPU) + SW | 6,5 | 921.600 | 60 |
+| Căn thẳng mặt | SW | 0,04 | 921.600 | 37.632 |
+| Embedding (SFace) | HW (DPU) | 6,0 | 37.632 | 512 |
+| So với 5 người | SW | 0,02 | 512 | 20 |
+
+- **Công cụ SystemC** (31/12/2026): Ubuntu 24.04 trong WSL, tên `Lovot`, nằm ở `D:\WSL\Lovot`, có g++ 13.3 và SystemC 2.3.4. Luôn gọi bằng `wsl -d Lovot`.
+  - Cài lại: `wsl --install Ubuntu-24.04 --name Lovot --location D:\WSL\Lovot --no-launch`, rồi `wsl -d Lovot -u root -- bash -c "apt-get update && apt-get install -y g++ libsystemc-dev"`.
+  - Chạy thử, đứng ở thư mục dự án: `wsl -d Lovot -- bash -c "g++ systemc/vi_du.cpp -o /tmp/vi_du -lsystemc && /tmp/vi_du"`.
+- Đây là số đo trên **laptop**, chỉ để biết khối nào nặng. ARM trên KV260 sẽ chậm hơn, DPU thì phải đo riêng.
+- Ước lượng để bắt đầu mô phỏng: khối FPGA xử lý mỗi nhịp 1 điểm ảnh thì hình 640×480 mất khoảng 3,1 ms ở 100 MHz, 1,5 ms ở 200 MHz, nằm trong mức 5 ms của khối đổi cỡ.
+- Số đo khớp với cách chia hiện tại: căn mặt và so sánh rất nhẹ nên để SW; hai mạng CNN nặng nhất nên để DPU.
 
 **Khi thành robot: tự chụp và tự ghi nhớ khuôn mặt**
 

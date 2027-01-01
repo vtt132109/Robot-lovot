@@ -46,6 +46,13 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
     - Chỉ lưu dãy số, không lưu ảnh. Có lệnh xóa một người.
     - Đã thử bằng webcam giả lập với ảnh công khai: nhớ và gọi lại đúng tên; hình nhòe, hình tối, người khác chen vào thì không lấy mẫu.
     - Đã thử webcam thật: máy nhớ rồi gọi đúng tên. Lần đầu hình bị đứng vì chờ gõ tên ở cửa sổ lệnh, đã sửa thành gõ tên ngay trên cửa sổ hình.
+11. **Chuẩn bị sang SystemC** (`python/khoi_anh.py`, `python/do_khoi.py`)
+    - Tự viết khối đổi xám, làm mờ, đổi cỡ bằng số nguyên. So với OpenCV: đổi xám và làm mờ giống hệt, đổi cỡ lệch nhiều nhất 1/255.
+    - Lưu đầu vào, đầu ra của 7 khối để sau này so với bản SystemC và C. Đọc lại vẫn ra đúng kết quả.
+    - Thời gian trên laptop: đổi cỡ 8,2 ms, tìm mặt 6,5 ms, embedding 6,0 ms, làm mờ 3,4 ms, đổi xám 3,3 ms; căn mặt và so sánh dưới 0,1 ms.
+12. **Cài SystemC** (`systemc/vi_du.cpp`)
+    - Dùng Ubuntu 24.04 trong WSL, g++ 13.3, SystemC 2.3.4.
+    - Chạy được ví dụ 2 khối nối nhau bằng hàng đợi FIFO, đồng hồ giả lập ra đúng 50 ns.
 
 ### Vướng mắc và cách xử lý
 
@@ -55,6 +62,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
   - Cách xử lý: viết `pynq/ep_1080p.py` để ép laptop phát 1080p thật (148,5 MHz).
 - **Chị em ruột dễ nhầm:** Venus Williams (không đăng ký) giống Serena Williams tới 0,47–0,51, sát ngưỡng 0,5. Người nhà thường giống nhau nên khi dùng cho gia đình thật phải thử kỹ chỗ này. Chưa xử lý.
 - **Ảnh chụp cách nhiều năm thì không nhận ra:** đưa ảnh Serena Williams trên điện thoại trước webcam thì ra "nguoi la 0.29". Ảnh đăng ký chụp khoảng đầu những năm 2000. Thử vài ảnh công khai của cô ấy: năm 2006 được 0,54–0,65, năm 2022 chỉ còn 0,27–0,33 (ít ảnh, chỉ để tham khảo). Quay lại màn hình điện thoại cũng làm điểm giảm thêm. Cách xử lý: thử bằng ảnh cùng thời; với gia đình thật thì đăng ký bằng ảnh mới, chụp bằng chính camera của robot.
+- **Ubuntu cũ trong WSL không mở được:** file ổ đĩa của nó không còn trên máy. Đã cài một bản riêng tên `Lovot`, không đụng tới bản cũ.
 - **Board bị tắt ngang vài lần** (đụng công tắc, rớt jumper). Kiểm tra lại thì thẻ nhớ vẫn đọc ghi bình thường.
 
 ### Học được
@@ -65,6 +73,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Chưa làm
 
+- SystemC: đã có dữ liệu mẫu và công cụ, chưa viết khối nào của robot.
 - Tự train mạng embedding: chưa chọn bộ ảnh, chưa rõ cấu hình server của thầy.
 
 ### Ghi chú cho báo cáo
@@ -72,4 +81,4 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 - Model YuNet, SFace, bộ ảnh LFW, hệ PYNQ và bài mẫu HDMI là đồ có sẵn, không phải tự làm.
 - Code và phần dò lỗi có Claude hỗ trợ.
 - Ảnh chụp các bước HDMI: `data/chup-hdmi-in/` (chỉ có trên máy).
-- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`, `27ca9d5`, `38308f9`.
+- Commit trong ngày: `de27b50`, `02c3091`, `0578234`, `9b90209`, `cea4e74`, `5e0a491`, `f3b495c`, `4085536`, `27ca9d5`, `38308f9`, `4e21edd`.
