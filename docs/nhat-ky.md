@@ -29,6 +29,10 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Thử 2 cỡ DPU, 2 cỡ ảnh tìm mặt, bình thường và xấu nhất, mỗi loại với 0, 1, 2, 5 mặt.
    - Một lượt 2 mặt: B512 mất 68,9 ms (ảnh 640×480) hoặc 53,6 ms (ảnh 320×240); B1152 mất 38,9 hoặc 31,5 ms.
    - Chỉ có một trường hợp vượt 100 ms: B512, ảnh 640×480, chậm hơn ước lượng 65% (113,6 ms).
+5. **Tìm hiểu camera và phương án rẻ hơn, không dùng Jetson** (đã ghi vào plan ở mức đề xuất, chưa chốt)
+   - Camera cho phần tự đi nên là loại chụp cả hình cùng lúc (global shutter), ví dụ OV9281 bản USB khoảng 26 USD. Camera nhận mặt thì webcam USB thường là đủ.
+   - Board rẻ hơn KV260 (249 USD): Orange Pi 5 dùng chip RK3588S, bản 4 GB khoảng 126 USD (11/2026).
+   - Chip RK3588 chạy MobileNetV2 khoảng 459 hình/giây với 1 nhân AI, KV260 với DPU B4096 khoảng 337 hình/giây (số của hai hãng, cách đo khác nhau).
 
 ### Vướng mắc và cách xử lý
 
@@ -50,7 +54,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Ghi chú cho báo cáo
 
-- Commit trong ngày: `958fe71`, `06cce22`, `801d515`.
+- Commit trong ngày: `958fe71`, `06cce22`, `801d515`, `d781eee`.
 
 ## 31/12/2026
 

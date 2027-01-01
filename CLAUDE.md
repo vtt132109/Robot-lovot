@@ -65,6 +65,20 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
 - **Rủi ro khi chỉ có camera + IMU:** định vị kém khi tối hoặc nhìn tường trơn, và khó thấy vật cản như kính hay chân ghế mảnh. Vì vậy vẫn cần cảm biến khoảng cách rẻ tiền để tránh va chạm (mục Cảm biến).
 
+### Phương án rẻ hơn, không dùng Jetson [Đề xuất, 01/01/2027]
+
+Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra lúc 10–12/2026 và đang biến động, xem lại trước khi mua.
+
+| Board | Sức AI lý thuyết | Giá (USD) | Ghi chú |
+| --- | --- | --- | --- |
+| KV260, DPU B4096 | khoảng 1,2 TOPS (tự tính) | 249 | Có FPGA để tự làm mạch |
+| Orange Pi 5 (RK3588S, 4 GB) | 6 TOPS | khoảng 126 | **Nghiêng về cái này** |
+| Raspberry Pi 5 (2 GB) + AI HAT+ | 13 TOPS | 77,5 + 70 | Ít bộ nhớ |
+
+- Chạy thật không chênh nhiều như TOPS: MobileNetV2 đạt khoảng 459 hình/giây trên RK3588 (1 nhân AI, [bảng Rockchip](https://github.com/airockchip/rknn_model_zoo)), 337 trên KV260 (bảng AMD). Hai hãng đo khác cách.
+- Hai board sau không có FPGA nên không dùng lại được khối mạch tự viết. Chưa tìm thấy số đo SLAM chạy nhanh bao nhiêu trên RK3588.
+- Thân máy: bỏ tay, sừng, cảm biến chạm khắp người, chỉ giữ 2 bánh xe.
+
 ## Cách làm việc
 
 - Trả lời bằng tiếng Việt, dễ hiểu. Không hiểu gì thì hỏi, không tự đoán.
@@ -233,6 +247,9 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 - [Đề xuất] Cảm biến khoảng cách rẻ tiền chỉ để tránh va chạm, không đưa vào SLAM.
 - Camera và IMU phải có dấu thời gian trên **cùng một đồng hồ**, và phải hiệu chuẩn trước khi dùng.
 - Lúc chưa có robot: dùng bộ dữ liệu EuRoC (camera 20 Hz, IMU 200 Hz).
+- [Đề xuất, 01/01/2027] Dùng **2 camera**, chưa mua, hỏi thầy có cấp không trước:
+  - Tự đi: global shutter (chụp cả hình cùng lúc), đen trắng, góc rộng. Ví dụ [OV9281 bản USB](https://www.waveshare.com/product/modules/ov9281-1mp-usb-camera-a.htm), khoảng 26 USD. Bản USB khó khớp giờ với IMU; muốn khớp thật thì phải nối camera thẳng vào FPGA. Ứng dụng mẫu của KV260 [hỗ trợ sẵn AR0144](https://xilinx.github.io/kria-apps-docs/kv260/2022.1/build/html/docs/integrating_new_sensors.html).
+  - Nhận mặt: webcam USB màu bình thường.
 
 ### Thời gian [Đề xuất]
 
