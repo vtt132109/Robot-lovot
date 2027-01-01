@@ -40,7 +40,9 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 9. **Thử mạng đó ở dạng số 8 bit** (`python/thu_int8.py`), vì DPU của KV260 chỉ tính số 8 bit
    - Đổi thẳng thì hỏng, còn 4,1%. Thêm hai cách sửa, không cần train lại, thì được 85,3%.
    - Mới giả lập trên laptop, chưa chạy trên DPU thật.
-10. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
+10. **Chuẩn bị bộ ảnh lớn hơn, VFace100K**: tải và tách xong trên server (4.161.743 ảnh, 99.955 người)
+    - Chạy 1 vòng để đo giờ: 30,6 phút. Vậy 10 vòng khoảng 5 tiếng. Chưa train thật.
+11. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
 
 ### Vướng mắc và cách xử lý
 

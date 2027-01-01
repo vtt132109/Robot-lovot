@@ -488,9 +488,9 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 
 ## Chưa chốt
 
-- Server của thầy (mượn lúc nào cũng được): thầy đã cho dùng 01/01/2027, đã vào được. Ubuntu 24.04, GPU TITAN RTX 24 GB, CPU 48 luồng, RAM 46 GB, ổ cứng trống 109 GB. Đã cài PyTorch 2.9.1 và VFace10K trong thư mục riêng. Tài khoản có sẵn file của người khác: làm trong thư mục riêng, không đụng vào chúng.
+- Server của thầy (mượn lúc nào cũng được): thầy đã cho dùng 01/01/2027, đã vào được. Ubuntu 24.04, GPU TITAN RTX 24 GB, CPU 48 luồng, RAM 46 GB, ổ cứng trống 72 GB (02/01/2027). Đã cài PyTorch 2.9.1 và VFace10K trong thư mục riêng. Tài khoản có sẵn file của người khác: làm trong thư mục riêng, không đụng vào chúng.
 - Khi nào có KV260, khung và động cơ (hạn nộp: không có). Nếu tự mua KV260: MLAB (Hà Nội) 11,8 triệu chưa VAT, chưa gồm nguồn, phải hỏi còn hàng; DigiKey đang hết.
-- Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
+- Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Đã tải và tách sẵn VFace100K trên server (4.161.743 ảnh, 99.955 người): 1 vòng hết 30,6 phút, vậy 10 vòng khoảng 5 tiếng, 40 vòng khoảng 20 tiếng. Mới chạy 1 vòng để đo giờ, chưa train thật. Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
 - Encoder bánh xe: hỏi thầy động cơ được cấp có không. Với 1 camera + IMU, robot chạy thẳng đều hoặc cua đều thì không biết đúng quãng đường; thêm encoder thì biết được ([VINS on wheels](https://experts.umn.edu/en/publications/vins-on-wheels/)). Encoder không tốn cổng camera.
 - Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
 - Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8 (giả lập: 91,2% còn 85,3%).
