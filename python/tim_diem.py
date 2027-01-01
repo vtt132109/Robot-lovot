@@ -42,15 +42,16 @@ def ve_diem(hinh, diem):
     return hinh_mau
 
 
-def main():
+def chay_video(tieu_de, xu_ly):
+    """Chiếu lần lượt các hình EuRoC. File so_diem.py cũng dùng lại hàm này.
+
+    xu_ly là một hàm: nhận vào một hình, trả về hình đã vẽ, dòng chữ cần hiện, và số ms đã tính.
+    """
     # glob("*.png") là lấy mọi file đuôi .png. Tên file là giờ chụp (tính bằng nano giây),
     # nên sorted (xếp theo tên) cũng là xếp đúng thứ tự thời gian.
     cac_file = sorted(THU_MUC_HINH.glob("*.png"))
     if not cac_file:
         sys.exit(f"Không thấy hình nào trong: {THU_MUC_HINH}")
-
-    # ORB là cách tìm điểm đã chọn trong plan: nhanh và hợp với FPGA.
-    bo_tim_diem = cv2.ORB_create(SO_DIEM)
     tong_ms = 0
 
     # enumerate vừa đếm vừa lấy từng file. start=1 là đếm từ 1.
@@ -60,15 +61,11 @@ def main():
         if hinh is None:   # file hỏng hoặc giải nén thiếu
             sys.exit(f"Không đọc được hình: {file}")
 
-        truoc_khi_tim = time.perf_counter()
-        diem, _ = tim_diem(bo_tim_diem, hinh)
-        ms = (time.perf_counter() - truoc_khi_tim) * 1000    # đổi giây ra mili giây
+        hinh_mau, chu, ms = xu_ly(hinh)
         tong_ms += ms
-
-        hinh_mau = ve_diem(hinh, diem)
-        cv2.putText(hinh_mau, f"{so_thu_tu}/{len(cac_file)}  {len(diem)} diem  {ms:.1f} ms",
+        cv2.putText(hinh_mau, f"{so_thu_tu}/{len(cac_file)}  {chu}  {ms:.1f} ms",
                     (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, XANH_LA, 2)
-        cv2.imshow("Tim diem - nhan q de thoat", hinh_mau)
+        cv2.imshow(tieu_de, hinh_mau)
 
         # Trừ đi thời gian đã dùng để video chạy gần đúng tốc độ thật. Ít nhất phải chờ 1 ms.
         da_dung = (time.perf_counter() - bat_dau) * 1000
@@ -76,7 +73,20 @@ def main():
             break
 
     cv2.destroyAllWindows()
-    print(f"Da xem {so_thu_tu} hinh, tim diem trung binh {tong_ms / so_thu_tu:.1f} ms moi hinh")
+    print(f"Da xem {so_thu_tu} hinh, tinh trung binh {tong_ms / so_thu_tu:.1f} ms moi hinh")
+
+
+def main():
+    # ORB là cách tìm điểm đã chọn trong plan: nhanh và hợp với FPGA.
+    bo_tim_diem = cv2.ORB_create(SO_DIEM)
+
+    def xu_ly(hinh):
+        bat_dau = time.perf_counter()
+        diem, _ = tim_diem(bo_tim_diem, hinh)
+        ms = (time.perf_counter() - bat_dau) * 1000    # đổi giây ra mili giây
+        return ve_diem(hinh, diem), f"{len(diem)} diem", ms
+
+    chay_video("Tim diem - nhan q de thoat", xu_ly)
 
 
 # Chỉ chạy main khi mở trực tiếp file này, không chạy khi file khác import nó.

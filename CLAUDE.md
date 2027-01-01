@@ -12,7 +12,11 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 - Việc 4 (`python/nhan_dien.py`): so với 5 người, dưới ngưỡng thì báo "người lạ". Ngưỡng gọi tên là **0,5** (`NGUONG_GOI_TEN`), vì 0,363 làm vài người lạ bị gọi nhầm. Thử trên ảnh chưa dùng: đúng tên 115/119, không gọi sai tên ai, nhầm 0/300 người lạ. Điểm yếu: **người nhà giống nhau** (chị ruột của một người đã đăng ký được 0,47–0,51, sát ngưỡng), cần nhớ khi dùng cho gia đình thật.
   - Người dùng đã chạy webcam thật: tìm được mặt trên màn hình điện thoại, nhưng ảnh Serena Williams chụp nhiều năm sau ảnh đăng ký chỉ được 0,29 nên ra "người lạ". Thử lại theo hướng dẫn dùng ảnh cùng thời thì người dùng báo đã nhận ra. Người dùng tự đứng trước webcam thì ra đúng "người lạ". Thử tên nên dùng ảnh khoảng 2000–2006. Với gia đình thật: đăng ký bằng ảnh mới, chụp bằng chính camera của robot. Không hạ ngưỡng để chữa lỗi này.
 - Việc 5 (`python/tu_nho.py`): bấm `n` để nhớ người trước webcam, máy đợi mặt đủ rõ, lấy 5 mẫu rồi hỏi tên. Lưu 5 dãy số mỗi lần nhớ vào `data/da-nho.npz`, **không lưu ảnh** (đổi mạng thì phải nhớ lại từ đầu). Xóa: `python\tu_nho.py xoa Ten`. Người dùng đã thử webcam thật: máy nhớ rồi gọi đúng tên. Lưu 5 dãy số và lấy dãy giống nhất, ngưỡng 0,5: đúng 164/169, nhầm 0/300 người lạ, ngang với một dãy trung bình (166/169). Chưa làm: tự thêm mẫu cho người quen, giới hạn 20 mẫu mỗi người.
-- Việc 6 (`python/tim_diem.py`): bước đầu của phần tự đi. Đọc hình EuRoC `V1_01_easy` (camera trái, 2.912 hình 752×480, 20 hình/giây), tìm tối đa 500 điểm ORB mỗi hình rồi vẽ lên. Thử 728 hình: trung bình 493 điểm, khoảng 6 ms trên laptop. Dùng ORB của OpenCV, chưa tự viết. Chưa so điểm giữa hai hình, chưa tính vị trí.
+- Việc 6 (`python/tim_diem.py`): bước đầu của phần tự đi. Đọc hình EuRoC `V1_01_easy` (camera trái, 2.912 hình 752×480, 20 hình/giây), tìm tối đa 500 điểm ORB mỗi hình rồi vẽ lên. Thử 728 hình: trung bình 493 điểm, khoảng 6 ms trên laptop. Dùng ORB của OpenCV, chưa tự viết.
+- Việc 7 (`python/so_diem.py`, 01/01/2027): ghép cùng một điểm ở hai hình liên tiếp. Tự viết phép đếm bit khác nhau (Hamming), giữ cặp chọn lẫn nhau và khác tối đa 50/256 bit. Chưa tính vị trí.
+  - Giống hệt OpenCV (0/63.349 cặp khác, 201 cặp hình). Chấm bằng vị trí thật của EuRoC trên 98 cặp hình mà camera dời ít nhất 2 cm: trung bình 321 cặp điểm, ít nhất 191, **92,5% khớp** (lệch dưới 3 điểm ảnh). Còn khoảng 7,5% ghép sai, để bước RANSAC loại.
+  - Thời gian trên laptop: 5,9 ms, OpenCV 0,9 ms.
+  - Điểm yếu: điểm dồn nhiều vào bảng ca-rô, chỗ khác ít. Khi tính vị trí có thể phải chia hình thành ô để lấy điểm đều hơn.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
@@ -59,7 +63,7 @@ Ký hiệu: **[Chốt]** = người dùng đã quyết định · **[Đề xuấ
 Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
-2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
+2. Tự train mạng embedding (bước 1A-T): đã viết code và chạy thử trên laptop 01/01/2027, chưa train thật trên server.
 3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: đã xong đổi xám + làm mờ (`c/xam_mo.c`) và đổi cỡ (`c/doi_co.c`), đều đã chạy trên laptop và ARM của PYNQ-Z1. Chưa lên FPGA.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
@@ -72,7 +76,7 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
 
 | Board | Sức AI lý thuyết | Giá (USD) | Ghi chú |
 | --- | --- | --- | --- |
-| KV260, DPU B4096 | khoảng 1,2 TOPS (tự tính) | 249 | Có FPGA để tự làm mạch |
+| KV260, DPU B4096 | khoảng 1,2 TOPS (tự tính) | 315–400 (tra 01/01/2027) | Có FPGA để tự làm mạch |
 | Orange Pi 5 (RK3588S, 4 GB) | 6 TOPS | khoảng 126 | **Nghiêng về cái này** |
 | Raspberry Pi 5 (2 GB) + AI HAT+ | 13 TOPS | 77,5 + 70 | Ít bộ nhớ |
 
@@ -116,6 +120,11 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
 | 3 | Train trên server, lưu lại cài đặt của từng lần                    | Loss giảm, lưu được model                                 |
 | 4 | Thay SFace bằng mạng tự train, giữ nguyên phần còn lại             | Chạy được, gọi đúng tên với vài ảnh thử                   |
 
+- **Việc 2 đã xong 01/01/2027:** `python/mang_mat.py` (MobileFaceNet bản ReLU, 1,0 triệu tham số, và ArcFace), `python/train_mat.py` (vòng lặp train), `python/cat_mat_lfw.py` (cắt mặt LFW để thử).
+  - Chạy thử trên RTX 3050 với 153 người, 4.130 ảnh: 50 vòng hết khoảng 5 phút, loss từ hơn 40 xuống gần 0. Nhận đúng 41% cặp cùng người trên 300 người chưa thấy bao giờ, khi cho phép nhầm 1% cặp khác người. SFace được 98,5% với cùng cách chấm. Mạng thử này quá ít dữ liệu, **không dùng cho robot**.
+  - Số vòng và tốc độ học ảnh hưởng nhiều: tốc độ 0,02 mà chỉ 15 vòng thì được 7%. Lên bộ lớn phải thử lại hai mức này.
+  - Tắt ngang rồi train tiếp được. Chưa viết phần đổi sang `.onnx` (để việc 4). Phần đọc VFace10K đã viết: `python/tach_vface.py`, tách file `.lmdb` thành mỗi người một thư mục.
+  - **Đo trên server 01/01/2027:** VFace10K (452.454 ảnh, 10.000 người), lô 512, 1 vòng hết 175 giây, khoảng 2.590 ảnh/giây, dùng 8,7 GB bộ nhớ card. Vậy 40 vòng khoảng 2 tiếng. Mới chạy 1 vòng để đo giờ, **chưa train thật**; tốc độ học cho lô 512 chưa thử.
 - **5 người đóng vai người thân không phải là dữ liệu train.** Train cần bộ lớn có hàng nghìn người; mạng train trên ít người kém hơn hẳn (A7 tr. 6, 8).
 - Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet.
 - Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
@@ -262,8 +271,11 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 - Camera và IMU phải có dấu thời gian trên **cùng một đồng hồ**, và phải hiệu chuẩn trước khi dùng.
 - Lúc chưa có robot: dùng bộ dữ liệu EuRoC (camera 20 Hz, IMU 200 Hz).
 - [Chốt, thầy quyết 01/01/2027] Chỉ **1 camera + 1 IMU**, vì số cổng của kit có hạn. Camera **dùng chung** cho nhận mặt và tự đi. Không dùng camera đôi.
-- [Đề xuất, 01/01/2027] Vì dùng chung nên camera cần: có **màu**, **global shutter** (chụp cả hình cùng lúc), ít nhất 1280×800, góc ngang khoảng 70–80 độ. Ví dụ [Arducam B0385, cảm biến OV9782](https://www.newegg.com/arducam-b0385-usb/p/1EF-022M-00058), USB, khoảng 90 USD. Chưa mua, hỏi thầy có cấp không trước, chưa thử trên board nào.
-  - Một luồng hình chia hai đường: bản xám thu nhỏ cho tự đi, bản màu đủ cỡ để cắt mặt.
+- [Đề xuất, 01/01/2027] Vì dùng chung nên camera cần: **global shutter** (chụp cả hình cùng lúc), ít nhất 1280×800. **Không bắt buộc có màu.** Nghiêng về [OV9281 USB Camera (A), mã 31671](https://www.proe.vn/ov9281-1mp-usb-camera-a), đen trắng, 1.990.000 đ. Chưa mua, chờ thầy đồng ý, chưa thử trên board nào.
+  - Thử SFace trên 973 ảnh LFW của 300 người: ảnh màu nhận đúng 98,5%, ảnh đổi sang xám 98,3% (cho nhầm 1%); ở ngưỡng 0,5 là 90,2% và 87,8%. Đăng ký bằng ảnh màu mà nhận bằng ảnh xám thì còn 85,8%, nên phải đăng ký bằng chính camera của robot.
+  - Điểm yếu: góc chéo 120 độ, cách 2 m thì mặt chỉ rộng khoảng 33 điểm ảnh.
+  - IMU: nghiêng về MPU6050 (88.000 đ) để tập, ICM-42688 khi làm robot thật. Chưa mua.
+  - Một luồng hình chia hai đường: bản thu nhỏ cho tự đi, bản đủ cỡ để cắt mặt.
   - Tự tính: góc 70 độ, mặt rộng 15 cm, đứng cách 2 m thì mặt rộng khoảng 69 điểm ảnh ở hình rộng 1280, chỉ 34 ở hình rộng 640. Mạng nhận mặt cần ảnh 112×112, nên phải cắt mặt từ hình lớn.
   - Góc càng rộng càng tốt cho tự đi nhưng mặt càng nhỏ.
   - Bản USB khó khớp giờ với IMU; muốn khớp thật thì phải nối camera thẳng vào FPGA.
@@ -373,9 +385,9 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 
 ## Chưa chốt
 
-- Server của thầy (mượn lúc nào cũng được): chạy Linux (người dùng báo 01/01/2027). Chưa biết loại GPU, bộ nhớ GPU, ổ cứng trống.
-- Khi nào có KV260, khung và động cơ (hạn nộp: không có).
-- Bộ ảnh để train: chưa kiểm tra nguồn tải và điều kiện sử dụng.
+- Server của thầy (mượn lúc nào cũng được): thầy đã cho dùng 01/01/2027, đã vào được. Ubuntu 24.04, GPU TITAN RTX 24 GB, CPU 48 luồng, RAM 46 GB, ổ cứng trống 109 GB. Đã cài PyTorch 2.9.1 và VFace10K trong thư mục riêng. Tài khoản có sẵn file của người khác: làm trong thư mục riêng, không đụng vào chúng.
+- Khi nào có KV260, khung và động cơ (hạn nộp: không có). Nếu tự mua KV260: MLAB (Hà Nội) 11,8 triệu chưa VAT, chưa gồm nguồn, phải hỏi còn hàng; DigiKey đang hết.
+- Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
 - Encoder bánh xe: hỏi thầy động cơ được cấp có không. Với 1 camera + IMU, robot chạy thẳng đều hoặc cua đều thì không biết đúng quãng đường; thêm encoder thì biết được ([VINS on wheels](https://experts.umn.edu/en/publications/vins-on-wheels/)). Encoder không tốn cổng camera.
 - Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
 - Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8.

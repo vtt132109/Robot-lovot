@@ -58,18 +58,36 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Tách phần đọc file, so sánh, đo giờ ra `c/chung.h` để hai khối dùng chung. Chạy lại khối đổi xám + làm mờ vẫn đúng.
 10. **Bắt đầu phần tự đi: đọc hình và tìm điểm** (`python/tim_diem.py`)
    - Tải Vicon Room 1 của bộ EuRoC (5,76 GB, trang chính thức ETH Zurich, chỉ cho dùng phi thương mại), giải nén bài dễ `V1_01_easy`. Dữ liệu để trong `data/`, không đưa lên GitHub.
-   - Tìm trung bình 493 điểm mỗi hình, khoảng 6 ms trên laptop. Chưa tính vị trí.
+   - Tìm trung bình 493 điểm mỗi hình, khoảng 6 ms trên laptop. Phần so điểm ở mục 15.
 11. **Thầy chốt cảm biến: 1 camera + 1 IMU**, vì số cổng của kit có hạn. Camera dùng chung cho nhận mặt và tự đi.
    - Tìm thuật toán phù hợp: MSCKF (OpenVINS, sai số 0,160 m) và VINS-Mono (0,187 m), đo trên EuRoC. Nghiêng về MSCKF.
    - Có bài đã đưa VINS-Mono sửa đổi lên Zynq-7020, cùng dòng chip với PYNQ-Z1.
-   - Camera dùng chung nên có màu, chụp cả hình cùng lúc, ít nhất 1280×800. Chưa mua.
+   - Camera dùng chung cần chụp cả hình cùng lúc, ít nhất 1280×800. Chưa mua (xem mục 14).
+12. **Viết code tự train mạng nhận mặt** (`python/mang_mat.py`, `python/train_mat.py`, `python/cat_mat_lfw.py`)
+   - Mạng MobileFaceNet (1,0 triệu tham số), cách chấm điểm ArcFace, tự lưu sau mỗi vòng. Tắt ngang rồi chạy tiếp được.
+   - Chạy thử trên laptop (RTX 3050) với 153 người, 4.130 ảnh: 50 vòng hết khoảng 5 phút, loss giảm từ hơn 40 xuống gần 0.
+   - Chấm trên 300 người mạng chưa thấy bao giờ: nhận đúng 41% cặp cùng người (cho phép nhầm 1%). SFace có sẵn được 98,5%. Mới là chạy thử code, chưa phải mạng để dùng.
+13. **Thầy cho dùng server để train.** Đã vào được: GPU TITAN RTX 24 GB, CPU 48 luồng, ổ cứng trống 109 GB.
+   - Đã cài PyTorch 2.9.1, tải VFace10K (1,6 GB) và tách ra đủ 452.454 ảnh, 10.000 người (`python/tach_vface.py`).
+   - Chạy thử 1 vòng: 175 giây, khoảng 2.590 ảnh/giây. Ước lượng 40 vòng hết khoảng 2 tiếng. Chưa train thật.
+14. **Tìm chỗ mua linh kiện ở Việt Nam** (mới tra giá, chưa mua)
+   - Camera: nghiêng về OV9281 USB, đen trắng, 1.990.000 đ ở proe.vn. Thử trên ảnh LFW: ảnh xám nhận đúng 98,3%, ảnh màu 98,5%, nên không bắt buộc có màu.
+   - IMU: MPU6050, 88.000 đ ở hshop.vn, để tập trước.
+   - KV260: MLAB 11,8 triệu chưa VAT, dientu.vn 15,5 triệu, DigiKey đang hết hàng. Nguồn 12V bán riêng.
+15. **So điểm giữa hai hình** (`python/so_diem.py`), bước thứ hai của phần tự đi
+   - Tự viết phép đếm bit khác nhau, kết quả giống hệt OpenCV (0/63.349 cặp khác).
+   - Chấm bằng vị trí thật của bộ EuRoC: trung bình 321 cặp điểm mỗi hai hình, 92,5% khớp. Mất 5,9 ms trên laptop.
+   - Chưa tính vị trí camera. Chưa loại các cặp ghép sai (khoảng 7,5%). Điểm còn dồn vào một chỗ (bảng ca-rô).
 
 ### Vướng mắc và cách xử lý
 
+- Mạng của server chậm (khoảng 1 MB/giây, dây mạng chỉ chạy 10 Mb/s) nên tải bị ngắt giữa chừng. Viết cho tải tiếp từ chỗ dở, rồi kiểm tra lại file là đúng.
 - Lần ghép đầu, chương trình tự báo "CHUA DAT": khối bộ nhớ báo xong rồi xóa ảnh ngay, khối kia mở ra xem thì ảnh còn 0 byte. Sửa bằng cách gom đủ ảnh mới rồi mới thay ảnh cũ.
 
 ### Học được
 
+- Loss gần 0 chưa chắc là mạng giỏi: với 153 người, mạng học thuộc lòng người đã thấy nhưng chỉ nhận đúng 41% với người lạ. Cần nhiều người hơn, không phải train lâu hơn.
+- So hai cài đặt thì phải giữ nguyên mọi thứ khác. Lúc đầu so tốc độ học 0,1 (15 vòng) với 0,02 (50 vòng) là chưa công bằng. Chạy lại cùng mức 50 vòng, xem ở vòng 25: 0,02 được 41%, 0,1 được 23%.
 - Code viết kiểu dây chuyền cho FPGA có thể rất chậm trên ARM (đổi cỡ: 21,1 ms, OpenCV chỉ 3,8 ms). Muốn biết có nên đưa lên FPGA không thì phải so với cách viết tốt nhất cho ARM.
 - 1 camera + 1 IMU khó biết đúng quãng đường khi robot chạy thẳng đều. Thêm encoder bánh xe thì khắc phục được.
 - Các khối chạy cùng lúc thì phải cẩn thận thứ tự: báo "xong" rồi mới sửa dữ liệu là bên kia có thể đọc nhầm.
@@ -79,6 +97,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Chưa làm
 
+- Chưa train thật trên server. Chưa chọn số vòng và tốc độ học cho bộ VFace10K.
 - Phần C mới có 2 khối: đổi xám + làm mờ, đổi cỡ. Chưa đưa khối nào lên FPGA.
 - Chưa biết động cơ được cấp có encoder không.
 - Chưa chốt cỡ DPU: B512 cần thu nhỏ ảnh mới an toàn, B1152 tốn nhiều tài nguyên hơn. Chưa thử tìm mặt ở ảnh 320×240 có còn thấy mặt ở xa không.
