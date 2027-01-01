@@ -300,7 +300,7 @@ Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài l
 | UltraRAM   | không có  | —               |
 | RAM        | 512 MB    | 1/8             |
 
-- Đã kiểm tra 31/12/2026: cắm USB vào laptop, đọc qua JTAG ra đúng mã chip (FPGA `23727093` = XC7Z020, ARM `4ba00477`). Cùng ngày đã ghi PYNQ 3.1.1 vào thẻ microSD 32 GB, board khởi động được, cấp điện bằng cáp USB.
+- Đã kiểm tra 31/12/2026: cắm USB vào laptop, đọc qua JTAG ra đúng mã chip (FPGA `23727093` = XC7Z020, ARM `4ba00477`). Cùng ngày đã ghi PYNQ 3.1.1 vào thẻ microSD 32 GB, board khởi động được, cấp điện bằng cáp USB. Từ 01/01/2027 dùng thẻ 64 GB (cùng bản PYNQ, chưa có `thu_hdmi.ipynb`), cấp điện bằng cục sạc, mở Jupyter qua mạng; thẻ 32 GB để dự phòng.
 - **HDMI OUT đã chạy** (31/12/2026): `pynq/thu_hdmi.ipynb` xuất hình 1280×720, người dùng xác nhận thấy đủ 4 cột màu và dòng chữ.
 - **HDMI IN đã chạy** (31/12/2026) với bài mẫu `base/video/opencv_face_detect_hdmi`: laptop đưa hình vào, board tìm đúng 3/3 mặt, xuất ra HDMI OUT, 1920×1080, khoảng 4 giây mỗi hình (Haar chạy trên ARM).
   - **Phải ép laptop phát 1080p thật.** Bộ nhận HDMI trong `base.bit` đặt `kClkRange = 1`, chỉ dành cho tín hiệu từ 120 MHz, nhưng board lại tự khai là màn hình 720p (74,25 MHz). Để mặc định thì ô 2 báo "No incoming video signal detected".

@@ -39,10 +39,12 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - HSFace10K: ảnh mặt do máy tạo, 0,5 triệu ảnh, 1,72 GB, trang tải ghi giấy phép MIT, không cần xin. Tác giả báo LFW 98,87%.
    - DigiFace-1M (Microsoft): ảnh 3D do máy tạo, 1,22 triệu ảnh, khoảng 25 GB, chỉ cho nghiên cứu phi thương mại. LFW 95,40%.
    - CASIA-WebFace: ảnh thật, 494.414 ảnh, 4,1 GB, LFW 99,38%. Trang gốc ghi chỉ cho nghiên cứu và giáo dục, phải ký đơn rồi được cấp tài khoản mới tải được. Hiện link file đơn bị lỗi 404 và trang ghi dịch vụ duyệt đơn "pending" (đang chờ), nên chưa xin được ngay.
-7. **Nạp thẻ nhớ 64 GB dự phòng cho PYNQ-Z1**
+7. **Nạp thẻ nhớ 64 GB và cho PYNQ-Z1 chạy xa laptop**
    - Ghi PYNQ 3.1.1, rồi đọc lại toàn bộ 8,3 GB: giống hệt file gốc. Ghi 16,6 MB/giây, đọc 18,6 MB/giây.
    - Ghi thử 814 mẫu rải khắp phần còn lại của thẻ, đọc ra đúng hết: thẻ đủ 64 GB thật.
    - Cắm vào board: khởi động được, hệ thống tự mở rộng ra 57 GB, còn trống 49 GB. Thẻ này không dùng được cho KV260 (cần nạp lại bằng Ubuntu cho Kria).
+   - Cấp điện bằng cục sạc, nối dây mạng vào cục mạng: laptop dùng Wi-Fi mở được Jupyter, không cần cáp USB nữa. Board có internet.
+   - Chưa thử HDMI và webcam khi dùng cục sạc.
 
 ### Vướng mắc và cách xử lý
 
