@@ -356,7 +356,7 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 
 ## Chưa chốt
 
-- Server của thầy (mượn lúc nào cũng được): loại GPU, bộ nhớ GPU, ổ cứng trống, hệ điều hành.
+- Server của thầy (mượn lúc nào cũng được): chạy Linux (người dùng báo 01/01/2027). Chưa biết loại GPU, bộ nhớ GPU, ổ cứng trống.
 - Khi nào có KV260, khung và động cơ (hạn nộp: không có).
 - Bộ ảnh để train: chưa kiểm tra nguồn tải và điều kiện sử dụng.
 - Cảm biến cho SLAM: chốt khi bắt đầu 1B. Một camera + IMU khó khởi tạo khi robot chạy chậm trên sàn phẳng, tác giả ORB-SLAM3 khuyên dùng camera đôi (B6 tr. 16); thêm encoder bánh xe cũng là một lựa chọn.

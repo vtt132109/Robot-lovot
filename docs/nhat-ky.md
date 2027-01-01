@@ -33,6 +33,16 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Camera cho phần tự đi nên là loại chụp cả hình cùng lúc (global shutter), ví dụ OV9281 bản USB khoảng 26 USD. Camera nhận mặt thì webcam USB thường là đủ.
    - Board rẻ hơn KV260 (249 USD): Orange Pi 5 dùng chip RK3588S, bản 4 GB khoảng 126 USD (11/2026).
    - Chip RK3588 chạy MobileNetV2 khoảng 459 hình/giây với 1 nhân AI, KV260 với DPU B4096 khoảng 337 hình/giây (số của hai hãng, cách đo khác nhau).
+6. **Tìm bộ ảnh được phép dùng để train** (mới tìm hiểu, chưa tải)
+   - **VFace** (bản sau của HSFace, cùng nhóm làm): ảnh máy tạo, tốt nhất tìm được tới giờ. VFace10K 0,5 triệu ảnh, 1,6 GB, LFW 99,35%; VFace100K 4 triệu ảnh, 13,3 GB, LFW 99,52%. Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
+   - Bộ lớn ảnh người thật: VGGFace2 đã gỡ link ở trang gốc; Glint360K (17 triệu ảnh) ghi chỉ cho nghiên cứu phi thương mại.
+   - HSFace10K: ảnh mặt do máy tạo, 0,5 triệu ảnh, 1,72 GB, trang tải ghi giấy phép MIT, không cần xin. Tác giả báo LFW 98,87%.
+   - DigiFace-1M (Microsoft): ảnh 3D do máy tạo, 1,22 triệu ảnh, khoảng 25 GB, chỉ cho nghiên cứu phi thương mại. LFW 95,40%.
+   - CASIA-WebFace: ảnh thật, 494.414 ảnh, 4,1 GB, LFW 99,38%. Trang gốc ghi chỉ cho nghiên cứu và giáo dục, phải ký đơn rồi được cấp tài khoản mới tải được. Hiện link file đơn bị lỗi 404 và trang ghi dịch vụ duyệt đơn "pending" (đang chờ), nên chưa xin được ngay.
+7. **Nạp thẻ nhớ 64 GB dự phòng cho PYNQ-Z1**
+   - Ghi PYNQ 3.1.1, rồi đọc lại toàn bộ 8,3 GB: giống hệt file gốc. Ghi 16,6 MB/giây, đọc 18,6 MB/giây.
+   - Ghi thử 814 mẫu rải khắp phần còn lại của thẻ, đọc ra đúng hết: thẻ đủ 64 GB thật.
+   - Cắm vào board: khởi động được, hệ thống tự mở rộng ra 57 GB, còn trống 49 GB. Thẻ này không dùng được cho KV260 (cần nạp lại bằng Ubuntu cho Kria).
 
 ### Vướng mắc và cách xử lý
 
@@ -54,7 +64,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Ghi chú cho báo cáo
 
-- Commit trong ngày: `958fe71`, `06cce22`, `801d515`, `d781eee`.
+- Commit trong ngày: `958fe71`, `06cce22`, `801d515`, `d781eee`, `fa9b2d2`.
 
 ## 31/12/2026
 
