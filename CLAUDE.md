@@ -168,9 +168,21 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - Số vòng và tốc độ học ảnh hưởng nhiều: tốc độ 0,02 mà chỉ 15 vòng thì được 7%. Lên bộ lớn phải thử lại hai mức này.
   - Tắt ngang rồi train tiếp được. Phần đổi sang `.onnx` (việc 4) đã viết: `python/doi_onnx.py`. Phần đọc VFace10K đã viết: `python/tach_vface.py`, tách file `.lmdb` thành mỗi người một thư mục.
   - **Đo trên server 01/01/2027:** VFace10K (452.454 ảnh, 10.000 người), lô 512, 1 vòng hết 175 giây, khoảng 2.590 ảnh/giây, dùng 8,7 GB bộ nhớ card. Vậy 40 vòng khoảng 2 tiếng. Ngày 02/01/2027 train thật hai lần đầu đều hỏng (mạng bị sập), lần ba thì được.
-  - **Đã tìm ra một cách sửa không bị sập (02/01/2027):** thêm `--phat-co-dinh`, tức là coi phần phạt của ArcFace là số cố định lúc tính hướng sửa, như code gốc của nhóm ArcFace. Cùng cài đặt, vòng 7 nhận đúng 74,6% và còn đang lên, hai người khác nhau giống nhau 0,09; bản cũ 23,0% và 0,966. Mới thử 7 vòng.
-  - **Cách tốt nhất tới giờ: `--phong-to 32`** (hệ số phóng to của ArcFace là 32, không phải 64). Vòng 7 được 82,4%.
-  - **Đã train đủ 40 vòng bằng cách đó (02/01/2027):** nhận đúng **91,2%** (cho nhầm 1%, 300 người chưa thấy), SFace 98,5%. Không bị sập. Từ vòng 24 trở đi gần như không tăng nữa. Khoảng 2 tiếng 5 phút.
+  - **Thử riêng từng cách sửa (02/01/2027):** mỗi lần chỉ đổi một chỗ, cùng lịch 40 vòng, dừng ở vòng 7.
+
+    | Cách sửa | Nhận đúng ở vòng 7 | Khác người giống nhau |
+    | --- | --- | --- |
+    | Chưa sửa | 23,0% | 0,97 (sập) |
+    | Hệ số phóng to của ArcFace 32, không phải 64 | 82,4% | **0,06** |
+    | Chặn mỗi bước sửa ở mức 5 | **84,2%** | 0,12 (giữa chừng lên 0,60) |
+    | Ghìm các con số trong mạng chặt hơn | 76,9% | 0,55 |
+    | Coi phần phạt là số cố định, như code gốc của nhóm ArcFace | 74,6% | 0,09 |
+    | Không phạt trong 2 vòng đầu (vòng 8) | 78,9% | 0,11 |
+    | Góc phạt 0,45 | 61,9% | 0,85 (gần sập) |
+    | 4 lớp cuối tính bằng số 32 bit | 43,5% ở vòng 5 | 0,95 (sập) |
+
+    **Đã đặt hệ số 32 làm mặc định**, vì ổn định nhất từ đầu tới cuối và là cách duy nhất đã train đủ 40 vòng. Cách chặn ở mức 5 ngang ngửa (`--chan 5`), chưa thử ghép hai cách. Mỗi cách chỉ chạy một lần nên chênh 1–2 điểm chưa nói lên gì. Các lựa chọn còn lại đã bỏ khỏi code, xem lại ở commit `3b6d164`.
+  - **Đã train đủ 40 vòng với hệ số 32 (02/01/2027):** nhận đúng **91,2%** (cho nhầm 1%, 300 người chưa thấy), SFace 98,5%. Không bị sập. Từ vòng 24 trở đi gần như không tăng nữa. Khoảng 2 tiếng 5 phút.
   - **Việc 4 đã xong:** đổi sang `models/mat_tu_train.onnx` (4,0 MB, SFace 38,7 MB) rồi thử gọi tên 5 người, 144 ảnh, 300 người lạ:
 
     | Mạng | Ngưỡng | Đúng tên | Gọi sai tên | Nhầm người lạ |

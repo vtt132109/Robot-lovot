@@ -11,7 +11,7 @@
 #   diem-luu.pt    mạng đã train và mọi thứ cần để train tiếp, ghi lại sau mỗi vòng
 #   nhat-ky.csv    loss và điểm của từng vòng, mở được bằng Excel
 #   cai-dat.json   các cài đặt của lần train này
-# Đổi mạng sang kiểu file mà robot đọc được (.onnx) là việc của bước thay SFace, làm sau.
+# Đổi mạng sang kiểu file mà robot đọc được (.onnx): doi_onnx.py
 
 import argparse          # đọc các lựa chọn gõ sau tên file, ví dụ --vong 50
 import csv
@@ -108,25 +108,18 @@ def doc_lua_chon():
     p.add_argument("--toc-do", type=float, default=0.02, help="mỗi bước sửa mạng nhiều hay ít")
     p.add_argument("--tho", type=int, default=4, help="số tiến trình đọc ảnh")
     p.add_argument("--dung-sau", type=int, default=0, help="dừng sớm sau vòng này để thử, 0 là không dừng")
-    p.add_argument("--phat", type=float, default=0.5, help="góc phạt cao nhất của ArcFace")
-    p.add_argument("--phong-to", type=float, default=64.0, help="ArcFace phóng điểm lên mấy lần")
-    p.add_argument("--phat-co-dinh", action="store_true", help="coi phần phạt là số cố định lúc tính hướng sửa")
-    p.add_argument("--vong-de", type=int, default=1, help="số vòng đầu không phạt")
-    p.add_argument("--ghim", type=float, nargs=2, default=[4e-5, 4e-4],
-                   help="giữ các con số không quá lớn: mức cho mạng, mức cho ArcFace")
     p.add_argument("--chan", type=float, default=float("inf"), help="chặn mỗi bước sửa không quá mức này")
-    p.add_argument("--cuoi-32bit", action="store_true", help="tính 4 lớp cuối bằng số 32 bit")
     p.add_argument("--tiep-tuc", action="store_true", help="train tiếp từ lần trước")
     return p.parse_args()
 
 
-def tinh_goc_phat(da_hoc, cao_nhat, vong_de):
+def tinh_goc_phat(da_hoc):
     """Góc phạt của ArcFace khi đã học được da_hoc vòng (số lẻ, ví dụ 1.5 là một vòng rưỡi).
 
-    vong_de vòng đầu không phạt, rồi tăng đều trong 2 vòng tới mức cao_nhat. Phạt nặng ngay từ đầu thì với bộ
+    Vòng đầu không phạt, rồi tăng đều trong 2 vòng tới mức 0,5. Phạt nặng ngay từ đầu thì với bộ
     10.000 người, mạng bị "sập": mọi khuôn mặt đều ra gần như cùng một dãy số.
     """
-    return cao_nhat * min(1.0, max(0.0, (da_hoc - vong_de) / 2))
+    return 0.5 * min(1.0, max(0.0, (da_hoc - 1) / 2))
 
 
 def main():
@@ -152,12 +145,11 @@ def main():
                            pin_memory=may == "cuda", persistent_workers=chon.tho > 0)
     nap_cham = DataLoader(bo_cham, 256)
 
-    mang, dau = MobileFaceNet(chon.cuoi_32bit).to(may), ArcFace(bo_train.so_nguoi, phong_to=chon.phong_to,
-                                                                 phat_co_dinh=chon.phat_co_dinh).to(may)
+    mang, dau = MobileFaceNet().to(may), ArcFace(bo_train.so_nguoi).to(may)
     # SGD là cách sửa các con số trong mạng theo hướng làm loss giảm.
     # weight_decay giữ các con số không quá lớn.
-    bo_sua = torch.optim.SGD([{"params": mang.parameters(), "weight_decay": chon.ghim[0]},
-                              {"params": dau.parameters(), "weight_decay": chon.ghim[1]}],
+    bo_sua = torch.optim.SGD([{"params": mang.parameters(), "weight_decay": 4e-5},
+                              {"params": dau.parameters(), "weight_decay": 4e-4}],
                              lr=chon.toc_do, momentum=0.9)
     # Đầu buổi sửa mạnh, về cuối sửa nhẹ dần.
     lich = torch.optim.lr_scheduler.CosineAnnealingLR(bo_sua, chon.vong * len(nap_train))
@@ -188,7 +180,7 @@ def main():
         mang.train()           # chuyển sang chế độ học
         tong_loss = 0.0
         for lo_thu, (anh, nguoi) in enumerate(nap_train):
-            dau.goc_phat = tinh_goc_phat(vong - 1 + lo_thu / len(nap_train), chon.phat, chon.vong_de)
+            dau.goc_phat = tinh_goc_phat(vong - 1 + lo_thu / len(nap_train))
             anh, nguoi = anh.to(may, non_blocking=True), nguoi.to(may, non_blocking=True)
             with torch.autocast(may, dtype=torch.float16, enabled=may == "cuda"):
                 day_so = mang(anh)

@@ -50,7 +50,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
   - [CurricularFace](https://arxiv.org/abs/2004.00288): trên CASIA-WebFace, góc phạt 0,5 thì hỏng ở khoảng bước 2.400; góc 0,45 thì chạy được, LFW 99,10%.
   - [Code của nhóm ArcFace](https://github.com/deepinsight/insightface/tree/master/recognition/arcface_torch): chặn bước sửa ở mức 5, mấy lớp cuối tính bằng số 32 bit, dãy 512 số.
 
-- **Tìm ra một cách sửa lỗi mạng bị sập.** Cách tính phạt của mình đúng công thức trong bài báo, nhưng khi các mặt đã hơi giống nhau thì nó đẩy chúng giống nhau thêm. Code gốc của nhóm ArcFace coi phần phạt là số cố định lúc tính hướng sửa. Làm theo thì vòng 7 được 74,6% và còn đang lên, bản cũ 23,0%. Một cách khác còn tốt hơn: giảm hệ số phóng to của ArcFace từ 64 xuống 32, vòng 7 được 82,4%. Đã dùng cách này để train đủ 40 vòng.
+- **Tìm ra một cách sửa lỗi mạng bị sập.** Cách tính phạt của mình đúng công thức trong bài báo, nhưng khi các mặt đã hơi giống nhau thì nó đẩy chúng giống nhau thêm. Code gốc của nhóm ArcFace coi phần phạt là số cố định lúc tính hướng sửa. Làm theo thì vòng 7 được 74,6% và còn đang lên, bản cũ 23,0%. Một cách khác còn tốt hơn: giảm hệ số phóng to của ArcFace từ 64 xuống 32, vòng 7 được 82,4%. Đã dùng cách này để train đủ 40 vòng và đặt làm mặc định. Thử riêng 7 cách sửa: 5 cách không bị sập trong 7–8 vòng đầu, góc phạt 0,45 gần sập, tính 4 lớp cuối bằng số 32 bit thì vẫn sập. Bảng đầy đủ ở `CLAUDE.md`.
 - **KLT mất điểm hàng loạt, có đoạn đúng 3 hình một lần.** Không phải do camera quay nhanh, mà do camera tự chỉnh sáng. Bù độ sáng trong từng ô thì hết: điểm sống lâu ít nhất từ 7 lên 90.
 
 ### Học được
