@@ -5,7 +5,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ## 01/01/2027
 
-**Tóm tắt:** viết xong ba khối SystemC: đổi xám + làm mờ và đổi cỡ (giống hệt bản Python), cùng khối giả lập thời gian DPU và ARM.
+**Tóm tắt:** xong phần SystemC của khuôn mặt: đổi xám + làm mờ và đổi cỡ (giống hệt bản Python), giả lập thời gian DPU và ARM, rồi ghép cả dây chuyền. Ước lượng một lượt 2 mặt mất 31,5–68,9 ms, mức cho phép 100 ms.
 
 ### Đã làm
 
@@ -25,22 +25,32 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - DPU B1152: 9,9 ms và 9,2 ms, trường hợp xấu vẫn đạt.
    - ARM với 2 mặt: 7,6 ms.
    - Cố tình làm sai giờ và làm mất việc thì chương trình phát hiện được.
+4. **Ghép cả dây chuyền khuôn mặt** (`systemc/day_chuyen.cpp`)
+   - Thử 2 cỡ DPU, 2 cỡ ảnh tìm mặt, bình thường và xấu nhất, mỗi loại với 0, 1, 2, 5 mặt.
+   - Một lượt 2 mặt: B512 mất 68,9 ms (ảnh 640×480) hoặc 53,6 ms (ảnh 320×240); B1152 mất 38,9 hoặc 31,5 ms.
+   - Chỉ có một trường hợp vượt 100 ms: B512, ảnh 640×480, chậm hơn ước lượng 65% (113,6 ms).
+
+### Vướng mắc và cách xử lý
+
+- Lần ghép đầu, chương trình tự báo "CHUA DAT": khối bộ nhớ báo xong rồi xóa ảnh ngay, khối kia mở ra xem thì ảnh còn 0 byte. Sửa bằng cách gom đủ ảnh mới rồi mới thay ảnh cũ.
 
 ### Học được
 
+- Các khối chạy cùng lúc thì phải cẩn thận thứ tự: báo "xong" rồi mới sửa dữ liệu là bên kia có thể đọc nhầm.
 - DPU không chạy hết tốc độ lý thuyết: tính từ bảng của AMD, mạng nhỏ kiểu MobileNet chỉ đạt khoảng 17–40%.
 - Chạy kiểu dây chuyền thì 2 khối chỉ mất gần bằng thời gian của 1 khối (3,08 ms thay vì khoảng 6,2 ms).
 - Làm mờ 3×3 chỉ cần nhớ 2 hàng ảnh (1.280 byte) thay vì cả ảnh (307.200 byte).
 
 ### Chưa làm
 
-- Ghép cả dây chuyền khuôn mặt trong SystemC, xem một lượt có nằm trong 100 ms không.
-- Chưa chốt cỡ DPU: B512 sát mức thời gian, B1152 tốn nhiều tài nguyên hơn.
+- Chưa chuyển sang C.
+- Chưa chốt cỡ DPU: B512 cần thu nhỏ ảnh mới an toàn, B1152 tốn nhiều tài nguyên hơn. Chưa thử tìm mặt ở ảnh 320×240 có còn thấy mặt ở xa không.
+- Dây chuyền chưa tính đọc camera, Linux và phần tự đi chạy cùng lúc.
 - Các thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
 
 ### Ghi chú cho báo cáo
 
-- Commit trong ngày: `958fe71`, `06cce22`.
+- Commit trong ngày: `958fe71`, `06cce22`, `801d515`.
 
 ## 31/12/2026
 
