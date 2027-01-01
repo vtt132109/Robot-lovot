@@ -59,7 +59,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
 2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
-3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Chưa sang C.
+3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Phần SystemC đã xong 01/01/2027: đổi xám + làm mờ (`xam_mo.cpp`), đổi cỡ (`doi_co.cpp`), giả lập DPU và ARM (`gia_lap.cpp`), ghép cả dây chuyền (`day_chuyen.cpp`), đều trong `systemc/`. Phần C: mới xong đổi xám + làm mờ (`c/xam_mo.c`), chạy trên laptop.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -176,6 +176,10 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - Nặng nhất là embedding: với B512 là 37,8 trong 68,9 ms.
   - **Chưa tính:** đọc camera, Linux, và phần SLAM chạy cùng lúc. Trong bài S04 tr. 10, phần ngoài mạng chiếm 133 trong 206 ms, nên số thật có thể cao hơn nhiều.
   - File `.h` chứa khối dùng chung (`chung.h`, `doi_co.h`, `gia_lap.h`), file `.cpp` là chương trình chạy.
+- **Khối C đầu tiên: đổi xám + làm mờ** (`c/xam_mo.c`, 01/01/2027). Giống hệt Python từng điểm (0/307.200 điểm lệch), thử thêm 7 loại ảnh khác cũng vậy.
+  - Chạy: `wsl -d Lovot -- bash -c "gcc -O2 c/xam_mo.c -o /tmp/xam_mo_c && /tmp/xam_mo_c"`.
+  - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms. Chưa đo trên ARM của board, chưa đưa lên FPGA.
+  - Vẫn chỉ nhớ 2 hàng ảnh như bản SystemC, để sau này đưa qua Vitis HLS.
 - Đây là số đo trên **laptop**, chỉ để biết khối nào nặng. ARM trên KV260 sẽ chậm hơn, DPU thì phải đo riêng.
 - Ước lượng để bắt đầu mô phỏng: khối FPGA xử lý mỗi nhịp 1 điểm ảnh thì hình 640×480 mất khoảng 3,1 ms ở 100 MHz, 1,5 ms ở 200 MHz, nằm trong mức 5 ms của khối đổi cỡ.
 - Số đo khớp với cách chia hiện tại: căn mặt và so sánh rất nhẹ nên để SW; hai mạng CNN nặng nhất nên để DPU.

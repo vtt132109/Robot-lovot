@@ -45,6 +45,10 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - Cắm vào board: khởi động được, hệ thống tự mở rộng ra 57 GB, còn trống 49 GB. Thẻ này không dùng được cho KV260 (cần nạp lại bằng Ubuntu cho Kria).
    - Cấp điện bằng cục sạc, nối dây mạng vào cục mạng: laptop dùng Wi-Fi mở được Jupyter, không cần cáp USB nữa. Board có internet.
    - Chưa thử HDMI và webcam khi dùng cục sạc.
+8. **Khối C đầu tiên: đổi xám + làm mờ** (`c/xam_mo.c`)
+   - Giống hệt Python từng điểm ảnh (0/307.200 điểm lệch). Thử thêm 7 loại ảnh: ngẫu nhiên, trắng, đen, sọc dọc, sọc ngang, ô cờ, chỉ có viền, đều đúng.
+   - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms.
+   - Cố ý sửa sai 1 điểm trong dữ liệu mẫu thì chương trình báo "CHUA DAT". Bộ dò lỗi bộ nhớ không thấy lỗi.
 
 ### Vướng mắc và cách xử lý
 
@@ -59,7 +63,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Chưa làm
 
-- Chưa chuyển sang C.
+- Phần C mới có khối đổi xám + làm mờ. Chưa chạy trên ARM của PYNQ-Z1, chưa đưa lên FPGA.
 - Chưa chốt cỡ DPU: B512 cần thu nhỏ ảnh mới an toàn, B1152 tốn nhiều tài nguyên hơn. Chưa thử tìm mặt ở ảnh 320×240 có còn thấy mặt ở xa không.
 - Dây chuyền chưa tính đọc camera, Linux và phần tự đi chạy cùng lúc.
 - Các thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
