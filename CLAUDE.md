@@ -59,7 +59,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 
 1. Tự nhớ người mới (Python, webcam): đã xong, `python/tu_nho.py` (việc 5).
 2. Tự train mạng embedding (bước 1A-T), khi có thông tin server.
-3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Khối đổi xám + làm mờ đã xong (`systemc/xam_mo.cpp`). Chưa viết: đổi cỡ, khối giả lập độ trễ cho DPU và ARM, ghép cả dây chuyền.
+3. Đưa phần khuôn mặt qua SystemC rồi C. Phần chuẩn bị đã xong (mục "Để sau"), đã cài SystemC. Đã xong khối đổi xám + làm mờ (`systemc/xam_mo.cpp`) và khối đổi cỡ (`systemc/doi_co.cpp`), phần dùng chung ở `systemc/chung.h`. Chưa viết: khối giả lập độ trễ cho DPU và ARM, ghép cả dây chuyền.
 4. SLAM camera + IMU bằng Python với bộ dữ liệu EuRoC, không cần robot.
 
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -131,6 +131,11 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
   - Thời gian giả lập cho ảnh 640×480: 3,08 ms ở 100 MHz, 1,54 ms ở 200 MHz. Hai khối chạy cùng lúc nên gần bằng thời gian của một khối; chạy lần lượt thì khoảng 6,2 ms.
   - Khối làm mờ chỉ nhớ 2 hàng ảnh (1.280 byte), không nhớ cả ảnh (307.200 byte).
   - Giả định mỗi khối xử lý 1 điểm mỗi nhịp và bộ nhớ luôn đưa kịp dữ liệu. Nếu thực tế chậm hơn 65% (mức xấu nhất ở bài D2) thì khoảng 5,1 ms ở 100 MHz.
+- **Khối SystemC thứ hai: đổi cỡ** (`systemc/doi_co.cpp`, 01/01/2027). Chạy giống khối trên, thay `xam_mo` bằng `doi_co`. Giống hệt Python; thử 6 cỡ ảnh × 4 loại ảnh đều đúng.
+  - Chỉ nhớ 1 hàng ảnh (640 điểm × 3 byte = 1.920 byte). Vị trí các điểm tính sẵn thành bảng, không phải chia lúc chạy.
+  - Chỉ thu nhỏ được, không phóng to (code tự báo lỗi khi biên dịch).
+  - Thời gian giả lập: 3,07 ms ở 100 MHz, ảnh ra cỡ nào cũng gần như vậy vì phải đọc hết ảnh vào. Nằm trong mức 5 ms, nhưng nếu thực tế chậm hơn 65% thì thành 5,07 ms, vượt nhẹ; nên nhắm 200 MHz (khoảng 1,5 ms).
+  - Bộ dò lỗi: dùng `-fsanitize=undefined`. Đừng dùng `-fsanitize=address`, nó báo lỗi giả với SystemC.
 - Đây là số đo trên **laptop**, chỉ để biết khối nào nặng. ARM trên KV260 sẽ chậm hơn, DPU thì phải đo riêng.
 - Ước lượng để bắt đầu mô phỏng: khối FPGA xử lý mỗi nhịp 1 điểm ảnh thì hình 640×480 mất khoảng 3,1 ms ở 100 MHz, 1,5 ms ở 200 MHz, nằm trong mức 5 ms của khối đổi cỡ.
 - Số đo khớp với cách chia hiện tại: căn mặt và so sánh rất nhẹ nên để SW; hai mạng CNN nặng nhất nên để DPU.

@@ -5,7 +5,7 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ## 01/01/2027
 
-**Tóm tắt:** viết xong khối SystemC đầu tiên, đổi xám + làm mờ, kết quả giống hệt bản Python.
+**Tóm tắt:** viết xong hai khối SystemC đầu tiên (đổi xám + làm mờ, đổi cỡ), kết quả giống hệt bản Python.
 
 ### Đã làm
 
@@ -14,6 +14,11 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
    - So với Python: 0/307.200 điểm lệch. Ảnh ngẫu nhiên, trắng hết, kẻ sọc cũng giống hệt.
    - Cố tình sửa sai 1 điểm trong đáp án thì chương trình phát hiện được.
    - Thời gian giả lập: 3,08 ms mỗi ảnh ở 100 MHz, 1,54 ms ở 200 MHz.
+2. **Khối đổi cỡ bằng SystemC** (`systemc/doi_co.cpp`)
+   - Thu nhỏ 640×480 thành 320×240, mỗi điểm mới pha từ 4 điểm cũ. Chỉ nhớ 1 hàng ảnh (1.920 byte).
+   - So với Python: giống hệt. Thử 6 cỡ ảnh, mỗi cỡ 4 loại ảnh, đều đúng; không có lỗi tràn số.
+   - Thời gian giả lập: 3,07 ms mỗi ảnh ở 100 MHz (plan cho phép 5 ms).
+   - Tách phần hai khối cùng dùng ra `systemc/chung.h`.
 
 ### Học được
 
@@ -22,8 +27,8 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 
 ### Chưa làm
 
-- SystemC cho khối đổi cỡ, khối giả lập độ trễ của DPU và ARM, ghép cả dây chuyền khuôn mặt.
-- Thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
+- SystemC cho khối giả lập độ trễ của DPU và ARM, ghép cả dây chuyền khuôn mặt.
+- Các thời gian trên là giả lập với giả định 1 điểm mỗi nhịp, chưa phải số đo trên FPGA.
 
 ## 31/12/2026
 
