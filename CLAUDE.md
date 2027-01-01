@@ -16,7 +16,14 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
 - Việc 7 (`python/so_diem.py`, 01/01/2027): ghép cùng một điểm ở hai hình liên tiếp. Tự viết phép đếm bit khác nhau (Hamming), giữ cặp chọn lẫn nhau và khác tối đa 50/256 bit. Chưa tính vị trí.
   - Giống hệt OpenCV (0/63.349 cặp khác, 201 cặp hình). Chấm bằng vị trí thật của EuRoC trên 98 cặp hình mà camera dời ít nhất 2 cm: trung bình 321 cặp điểm, ít nhất 191, **92,5% khớp** (lệch dưới 3 điểm ảnh). Còn khoảng 7,5% ghép sai, để bước RANSAC loại.
   - Thời gian trên laptop: 5,9 ms, OpenCV 0,9 ms.
-  - Điểm yếu: điểm dồn nhiều vào bảng ca-rô, chỗ khác ít. Khi tính vị trí có thể phải chia hình thành ô để lấy điểm đều hơn.
+  - Số đo trên là lúc chưa chia ô. Từ 02/01/2027, `tim_diem.py` tìm dư 4.000 điểm rồi chia hình thành 8×5 ô, mỗi ô giữ tối đa 20 điểm rõ nhất: điểm phủ 28,8/40 ô thay vì 14,1, tỉ lệ ghép đúng 98,3% thay vì khoảng 93–95%. Đổi lại tìm điểm lâu hơn: 14,3 ms thay vì 6 ms.
+- Việc 8 (`python/loai_sai.py`, 02/01/2027): bỏ cặp ghép sai bằng RANSAC tự viết (100 lần thử, mỗi lần 8 cặp, lệch tối đa 2 điểm ảnh, có sửa méo ống kính). Chưa tính vị trí.
+  - Chấm bằng vị trí thật, 68 cặp hình liên tiếp, chưa chia ô: cặp đúng từ 94,6% lên **98,4%**, giữ lại 97,2% cặp đúng; OpenCV được 98,5%. Hai hình cách nhau 5 khung: 86,3% lên 94,1%, OpenCV 94,0%.
+  - Thêm chia ô (48 cặp hình): sau lọc còn 281 cặp, đúng **99,5%**, ít nhất 110.
+  - Thử dữ liệu giả có 10–50% cặp sai, camera đứng yên, chỉ xoay, nhìn một bức tường phẳng: phần giữ lại đúng 97,0–99,7%.
+  - Khoảng 14 ms trên laptop, OpenCV 2–4 ms. Cả tìm điểm, ghép, lọc: 28,4 ms. Trên ARM sẽ chậm hơn nhiều.
+- Việc 9 (`python/doc_imu.py`, 02/01/2027): đọc IMU của EuRoC (29.120 lần đo, 200 lần/giây) rồi vẽ tốc độ xoay và gia tốc dưới hình camera. Đối chiếu với vị trí thật: gia tốc trung bình 9,78 m/s², khớp trọng lực.
+  - Cộng dồn tốc độ xoay trong 1 giây lệch trung bình 4,53 độ. Trừ độ lệch có sẵn của IMU (bias, lấy từ file đáp án) thì còn **0,32 độ**. Vậy phần tính vị trí phải tự ước lượng độ lệch này, không bỏ qua được.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 

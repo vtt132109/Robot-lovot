@@ -3,6 +3,24 @@
 Ghi việc đã làm từng ngày, để cuối tuần lấy ra viết báo cáo cho thầy. Ngày mới nhất ở trên cùng.
 Repo công khai: không ghi tên thật người thân, mật khẩu hay địa chỉ mạng vào đây.
 
+## 02/01/2027
+
+### Đã làm
+
+1. **Loại cặp điểm ghép sai bằng RANSAC** (`python/loai_sai.py`), bước thứ ba của phần tự đi
+   - Cặp đúng tăng từ 94,6% lên 98,4%, ngang OpenCV (98,5%), chấm bằng vị trí thật của bộ EuRoC.
+   - Thử thêm dữ liệu giả có tới 50% cặp sai, camera đứng yên, chỉ xoay, nhìn tường phẳng: vẫn lọc được.
+   - Mất khoảng 14 ms trên laptop, OpenCV 2–4 ms.
+2. **Lấy điểm đều hơn** (`python/tim_diem.py`): chia hình thành 40 ô, mỗi ô tối đa 20 điểm
+   - Điểm phủ 28,8 trên 40 ô, trước đó 14,1. Sau khi lọc, 99,5% cặp là đúng.
+   - Đổi lại tìm điểm lâu hơn: 14,3 ms thay vì 6 ms.
+3. **Đọc IMU và vẽ cùng hình camera** (`python/doc_imu.py`)
+   - Gia tốc trung bình đổi về hệ thật là 9,78 m/s², đúng bằng trọng lực, nên đọc đúng.
+
+### Học được
+
+- IMU luôn có độ lệch sẵn: chỉ cộng dồn tốc độ xoay thì sau 1 giây đã lệch 4,53 độ. Trừ độ lệch đó đi thì còn 0,32 độ.
+
 ## 01/01/2027
 
 **Tóm tắt:** xong phần SystemC của khuôn mặt: đổi xám + làm mờ và đổi cỡ (giống hệt bản Python), giả lập thời gian DPU và ARM, rồi ghép cả dây chuyền. Ước lượng một lượt 2 mặt mất 31,5–68,9 ms, mức cho phép 100 ms.

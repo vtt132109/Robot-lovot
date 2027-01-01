@@ -108,6 +108,15 @@ def doc_lua_chon():
     return p.parse_args()
 
 
+def tinh_goc_phat(da_hoc):
+    """Góc phạt của ArcFace khi đã học được da_hoc vòng (số lẻ, ví dụ 1.5 là một vòng rưỡi).
+
+    Vòng đầu không phạt, rồi tăng đều tới 0.5 ở cuối vòng 3. Phạt nặng ngay từ đầu thì với bộ
+    10.000 người, mạng bị "sập": mọi khuôn mặt đều ra gần như cùng một dãy số.
+    """
+    return 0.5 * min(1.0, max(0.0, (da_hoc - 1) / 2))
+
+
 def main():
     chon = doc_lua_chon()
     may = "cuda" if torch.cuda.is_available() else "cpu"   # có GPU thì dùng GPU
@@ -165,7 +174,8 @@ def main():
         bat_dau = time.time()
         mang.train()           # chuyển sang chế độ học
         tong_loss = 0.0
-        for anh, nguoi in nap_train:
+        for lo_thu, (anh, nguoi) in enumerate(nap_train):
+            dau.goc_phat = tinh_goc_phat(vong - 1 + lo_thu / len(nap_train))
             anh, nguoi = anh.to(may, non_blocking=True), nguoi.to(may, non_blocking=True)
             with torch.autocast(may, dtype=torch.float16, enabled=may == "cuda"):
                 day_so = mang(anh)

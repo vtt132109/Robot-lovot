@@ -13,7 +13,7 @@ import time   # đo thời gian
 import cv2          # OpenCV, ở đây dùng để tìm điểm và vẽ
 import numpy as np  # tính toán trên cả bảng số cùng lúc
 
-from tim_diem import SO_DIEM, chay_video, tim_diem   # dùng lại việc 6
+from tim_diem import chay_video, tao_bo_tim_diem, tim_diem   # dùng lại việc 6
 from tim_mat import XANH_LA
 
 
@@ -69,7 +69,7 @@ def ve_cap(hinh, diem_truoc, diem_nay, cap):
 
 
 def main():
-    bo_tim_diem = cv2.ORB_create(SO_DIEM)
+    bo_tim_diem = tao_bo_tim_diem()
     diem_truoc, mo_ta_truoc = (), None   # hình đầu tiên chưa có hình trước để so
 
     def xu_ly(hinh):

@@ -18,7 +18,35 @@ from tim_mat import THU_MUC_DU_AN, XANH_LA   # dùng lại 2 thứ đã có ở 
 
 THU_MUC_HINH = THU_MUC_DU_AN / "data" / "euroc" / "V1_01_easy" / "mav0" / "cam0" / "data"
 SO_DIEM = 500     # lấy tối đa 500 điểm mỗi hình, đúng mức ghi trong plan
+SO_UNG_VIEN = 4000   # lúc đầu tìm dư ra chừng này điểm, rồi mới chọn lại
+SO_COT, SO_HANG = 8, 5   # chia hình thành 8 x 5 = 40 ô
+MOI_O = 20        # mỗi ô giữ nhiều nhất chừng này điểm
 MS_MOI_HINH = 50  # camera của EuRoC chụp 20 hình mỗi giây, tức là 50 ms một hình
+
+
+def tao_bo_tim_diem():
+    """Tạo bộ tìm điểm ORB, cách đã chọn trong plan: nhanh và hợp với FPGA."""
+    # fastThreshold: điểm phải sáng hoặc tối hơn xung quanh ít nhất 10 mức. Mặc định là 20;
+    # hạ xuống 10 để chỗ ít hoa văn cũng có điểm.
+    return cv2.ORB_create(SO_UNG_VIEN, fastThreshold=10)
+
+
+def chon_deu(diem, rong, cao):
+    """Chọn lại các điểm cho trải đều khắp hình: mỗi ô chỉ giữ MOI_O điểm rõ nhất.
+
+    Không chia ô thì điểm dồn hết vào chỗ nhiều hoa văn (như bảng ca-rô), chỗ khác gần như trống.
+    Điểm càng trải rộng thì sau này tính vị trí camera càng chắc.
+    """
+    dem = {}   # mỗi ô đã giữ bao nhiêu điểm
+    giu = []
+    # response là độ rõ của điểm. Xếp từ rõ nhất tới mờ nhất, rồi lần lượt bỏ vào ô.
+    for d in sorted(diem, key=lambda d: d.response, reverse=True):
+        x, y = d.pt
+        o = (int(x * SO_COT / rong), int(y * SO_HANG / cao))   # điểm này nằm ở ô nào
+        if dem.get(o, 0) < MOI_O:   # ô chưa có trong bảng đếm thì coi như đang là 0
+            dem[o] = dem.get(o, 0) + 1
+            giu.append(d)
+    return giu[:SO_DIEM]   # vẫn không quá 500 điểm mỗi hình
 
 
 def tim_diem(bo_tim_diem, hinh):
@@ -28,7 +56,10 @@ def tim_diem(bo_tim_diem, hinh):
     để hình sau nhận ra đúng điểm này. Bước này chưa dùng tới mô tả.
     """
     # None ở đây nghĩa là tìm trên cả hình, không chừa vùng nào.
-    diem, mo_ta = bo_tim_diem.detectAndCompute(hinh, None)
+    diem = bo_tim_diem.detect(hinh, None)
+    cao, rong = hinh.shape
+    # Chọn điểm xong mới tính mô tả, khỏi mất công cho những điểm bị bỏ.
+    diem, mo_ta = bo_tim_diem.compute(hinh, chon_deu(diem, rong, cao))
     return diem, mo_ta
 
 
@@ -77,8 +108,7 @@ def chay_video(tieu_de, xu_ly):
 
 
 def main():
-    # ORB là cách tìm điểm đã chọn trong plan: nhanh và hợp với FPGA.
-    bo_tim_diem = cv2.ORB_create(SO_DIEM)
+    bo_tim_diem = tao_bo_tim_diem()
 
     def xu_ly(hinh):
         bat_dau = time.perf_counter()
