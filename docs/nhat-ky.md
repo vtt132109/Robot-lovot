@@ -44,6 +44,13 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
     - Chạy 1 vòng để đo giờ: 30,6 phút. Vậy 10 vòng khoảng 5 tiếng. Chưa train thật.
 11. **Rà lại cả kế hoạch, so với các bài báo.** Đổi 4 chỗ trong plan: theo dõi điểm bằng KLT thay cho ghép ORB, thử DPU B4096 trước, lên KV260 dùng mạng tự train thay SFace, làm phần rủi ro trước.
 
+12. **Khối đổi xám + làm mờ thành mạch FPGA** (`hls/xam_mo.cpp`), cho chip của PYNQ-Z1, dùng Vitis HLS 2024.1
+    - Giống hệt Python, 0/307.200 điểm lệch, cả ở bản C lẫn khi giả lập mạch.
+    - 3,08 ms mỗi ảnh ở 100 MHz, ARM của board mất 14,2 ms. Mạch chiếm khoảng 7% LUT, 1% DSP (ước lượng).
+    - Đã nối với ARM bằng Vivado và tạo được file nạp. Kịp 100 MHz; cỡ thật 4.111 LUT (7,7%), 5 BRAM (3,6%), 3 DSP (1,4%).
+    - Viết sẵn `pynq/thu_xam_mo.ipynb` để chạy 100 lần trên board và so với ARM. Mới thử trên laptop với mạch giả, chưa nạp lên board.
+13. **Tìm camera** chụp cả hình cùng lúc. Nghiêng về AR0234 1920×1200 màu, khoảng 1,47 triệu trên Alibaba, chưa tính thuế. Thầy đã nói camera đen trắng cũng được. Chưa mua.
+
 ### Vướng mắc và cách xử lý
 
 - **Hai lần đầu train thật 40 vòng trên VFace10K đều bị hỏng** (lần ba thì được, xem dưới). Lần 1: nhận đúng lên 54,2% ở vòng 4 rồi tụt còn 23,0% ở vòng 7, vì mặt ai cũng ra gần cùng một dãy số (khác người giống nhau 0,966). Lần 2, sau khi sửa lớp cuối: loss ra số vô hạn ngay vòng 1.

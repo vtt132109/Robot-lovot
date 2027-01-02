@@ -103,7 +103,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 **Thứ tự làm tiếp [Đề xuất, 02/01/2027]:** làm phần rủi ro trước, chưa mài kỹ thêm các khối nhỏ.
 
 1. Chọn cách train không bị sập, rồi train đủ vòng: đã xong 02/01/2027 (bước 1A-T).
-2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật.
+2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật. Đã có file nạp (02/01/2027), chưa chạy trên board. Từng bước và số đo: phần F của `docs/ke-hoach-chi-tiet.md`.
 3. Viết phần theo dõi điểm bằng KLT: đã xong (việc 10), gần đạt mức mỗi hình có ít nhất 100 điểm đã sống từ 11 hình.
 4. Tính vị trí chỉ bằng IMU, bắt đầu từ vị trí và độ lệch đúng của EuRoC: đã xong và đạt (việc 11). Mức đề ra là khoảng 2 cm sau 0,5 giây, 7 cm sau 1 giây.
 5. Ghép hai phần thành MSCKF: đã xong và đạt (việc 12), sai số 9,5 cm trên một bài. Mức đề ra là dưới 0,5 m.
@@ -202,6 +202,7 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
     | 8 bit, cân bằng kênh + bù trung bình | **85,3%** |
 
     Đổi thẳng bị hỏng vì các kênh trong một lớp to nhỏ chênh nhau hàng nghìn lần mà phải dùng chung một mức làm tròn. Hai cách sửa lấy từ [Data-Free Quantization](https://arxiv.org/abs/1906.04721), không cần train lại. Muốn mất ít hơn 6 điểm phần trăm thì phải train thêm một đoạn ở dạng 8 bit, chưa làm.
+- **Đang chạy từ 10:47 ngày 02/01/2027:** train 10 vòng trên VFace100K, khoảng 5 tiếng. Từng bước ở phần T của `docs/ke-hoach-chi-tiet.md`.
 - **5 người đóng vai người thân không phải là dữ liệu train.** Train cần bộ lớn có hàng nghìn người; mạng train trên ít người kém hơn hẳn (A7 tr. 6, 8).
 - Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet.
 - Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
@@ -447,6 +448,8 @@ Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài l
   2. Ở bước C: đưa khối **đổi ảnh xám + làm mờ** viết bằng HLS lên FPGA, gọi từ Python, so với bản chạy trên ARM.
   3. Thử thêm khối đổi cỡ ảnh, rồi FAST nếu còn chỗ.
 - Code HLS viết cho board này dùng lại được trên KV260, nhưng phải tổng hợp lại và đo lại. Số đo tốc độ trên PYNQ-Z1 không đại diện cho KV260.
+
+- Vivado và Vitis HLS 2024.1 đã cài ở `D:\xilinix` (02/01/2027), chạy thử một khối nhỏ được. Khối đổi xám + làm mờ cho FPGA nằm trong `hls/`, chạy bằng `hls/chay.py`; giả lập mạch giống hệt Python, 3,08 ms.
 
 ### Kích thước tối đa (mảng cố định) [Đề xuất]
 
