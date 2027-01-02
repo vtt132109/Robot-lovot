@@ -15,7 +15,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from mang_mat import MobileFaceNet
+from mang_mat import dung_mang
 from tim_mat import THU_MUC_DU_AN
 from train_mat import chuan_hoa
 
@@ -39,10 +39,8 @@ class MangChoOpenCV(nn.Module):
 
 def doi_sang_onnx(file_pt, file_onnx):
     """Đọc mạng trong file_pt rồi ghi ra file_onnx. Trả về mạng PyTorch để đối chiếu."""
-    mang = MobileFaceNet()
     # weights_only: chỉ đọc các con số, không chạy code lạ nằm trong file.
-    mang.load_state_dict(torch.load(file_pt, map_location="cpu", weights_only=True)["mang"])
-    mang.eval()   # chế độ dùng thật, không phải chế độ học
+    mang = dung_mang(torch.load(file_pt, map_location="cpu", weights_only=True)["mang"])
     # PyTorch ghi lại các phép tính bằng cách cho một ảnh giả chạy qua mạng.
     torch.onnx.export(MangChoOpenCV(mang).eval(), torch.zeros(1, 3, 112, 112), str(file_onnx),
                       input_names=["data"], output_names=["fc1"], dynamo=False)

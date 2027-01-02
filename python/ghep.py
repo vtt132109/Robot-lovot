@@ -6,6 +6,7 @@
 # Mỗi lần có hình mới:
 #   1. IMU đoán xem từ hình trước tới giờ đã đi tới đâu, và đoán đó đáng tin cỡ nào.
 #   2. Nhớ lại vị trí lúc chụp. Máy luôn nhớ 11 vị trí gần nhất, gọi là "cửa sổ".
+#      Chạy chậm thì hai hình liền nhau gần như giống hệt, nên chỉ nhớ khi các điểm đã trôi đủ xa.
 #   3. Điểm nào vừa mất dấu, hoặc đã thấy đủ 11 hình: tính xem nó nằm ở đâu trong phòng.
 #   4. Từ chỗ đó, tính ngược lại xem đáng ra phải thấy điểm ở đâu trên từng hình. So với chỗ thấy
 #      thật, lệch bao nhiêu thì sửa vị trí, vận tốc và độ lệch sẵn (bias) của IMU bấy nhiêu.
@@ -15,6 +16,9 @@
 #
 # Lúc đầu robot phải đứng yên 4 giây để tự tìm hướng và bias xoay. Không mượn đáp án;
 # đáp án chỉ dùng để chấm điểm và vẽ.
+#
+# Robot có bộ đếm vòng quay bánh xe (encoder) thì đưa thêm tốc độ bánh xe vào them_hinh, máy sẽ biết chắc
+# quãng đường hơn nhiều. Không có thì thôi, mọi thứ vẫn chạy như cũ. Thử bằng python/gia_lap_banh_xe.py.
 #
 # Chạy:  .venv\Scripts\python.exe python\ghep.py
 # Thử bài khác thì thêm tên bài:  python\ghep.py V1_02_medium
@@ -38,11 +42,16 @@ XOAY_CAM = np.array([[0.0148655429818, -0.999880929698, 0.00414029679422],
                      [0.999557249008, 0.0149672133247, 0.025715529948],
                      [-0.0257744366974, 0.00375618835797, 0.999660727178]])
 CHO_CAM = np.array([-0.0216401454975, -0.064676986768, 0.00981073058949])   # lệch mấy mét
+# Cụm camera + IMU gắn trên xe thế nào: camera nhìn thẳng về phía trước. Có xe thật thì phải đo lại.
+# Thân xe: x về phía trước, y sang trái, z lên trời. Camera: x sang phải, y xuống dưới, z về phía trước.
+# .T của bảng xoay là xoay ngược lại. Nhân hai bảng: đổi từ IMU sang camera, rồi từ camera sang thân xe.
+IMU_SANG_THAN = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ XOAY_CAM.T
 
 # Độ nhiễu của IMU, chép từ mav0/imu0/sensor.yaml: xoay, gia tốc, rồi tốc độ trôi của hai bias.
 NHIEU_IMU = np.repeat([1.6968e-4, 2.0e-3, 1.9393e-5, 3.0e-3], 3)   # repeat 3: cho x, y, z
 NHIEU_DIEM = 1.0 / TIEU_CU   # camera thấy điểm lệch khoảng 1 điểm ảnh
 NHIEU_DUNG = 0.02            # lúc đứng yên, vận tốc lệch khỏi 0 khoảng 2 cm/giây
+NHIEU_BANH_XE = 0.01         # tốc độ bánh xe lệch khoảng 1 cm/giây
 
 GIAY_DUNG_YEN = 4     # đầu bài phải đứng yên chừng này giây
 SO_HINH_NHO = 11      # cửa sổ: nhớ vị trí của 11 hình gần nhất
@@ -50,6 +59,9 @@ IT_HINH_NHAT = 4      # điểm phải thấy ở ít nhất 4 hình thì mới 
 DIEM_MOI_HINH = 12    # mỗi hình xét nhiều nhất 12 điểm đã theo dõi xong, để ARM kịp giờ
 TROI_DUNG_YEN = 0.3   # các điểm trôi dưới 0,3 điểm ảnh thì coi như camera chưa nhúc nhích
 CHO_DUNG_YEN = 0.5    # chưa nhúc nhích suốt 0,5 giây thì mới chắc là đứng yên, vì chạy chậm thì hai hình liền nhau cũng trôi rất ít
+TROI_MOI_NHO = 6      # các điểm trôi 6 điểm ảnh kể từ hình đã nhớ gần nhất thì mới nhớ thêm hình mới
+CHO_MOI_NHO = 0.3     # nhưng quá 0,3 giây thì vẫn nhớ, vì để IMU tự đoán lâu quá thì lệch nhiều
+CHO_TIN_BANH_XE = 3   # bánh xe nói khác hẳn bộ lọc suốt 3 giây mà camera không bênh bộ lọc thì tin bánh xe
 
 # Bảng P và danh sách sai số xếp theo thứ tự này, mỗi thứ 3 số. Sau đó mỗi vị trí đã nhớ thêm 6 số.
 HUONG, TOC, VT, B_XOAY, B_GIA = (slice(i, i + 3) for i in range(0, 15, 3))
@@ -152,6 +164,25 @@ class BoLoc:
         H[:, HUONG], H[:, TOC] = -cheo(self.van_toc), np.eye(3)
         self.sua(-self.van_toc, H, NHIEU_DUNG)
 
+    def sua_banh_xe(self, toc_banh, phai_tin):
+        """Sửa theo bánh xe: xe chạy tới với tốc độ toc_banh (m/giây), không trượt ngang, không bay lên.
+
+        Trả về True nếu số đo hợp với điều bộ lọc đang nghĩ. Không hợp thì chắc là bánh trượt: bỏ,
+        trừ khi phai_tin là True.
+        shortcut: coi IMU nằm ngay giữa trục bánh xe. Gắn cách trục thì lúc xe quay IMU còn bị văng ngang,
+        khi có xe thật phải cộng thêm (tốc độ quay) x (khoảng cách đó).
+        """
+        # Hướng sai một góc thì vận tốc cũng xoay theo đúng góc đó, nên đứng trên xe không thấy gì khác.
+        # Vì vậy cột HUONG của H bằng 0, chỉ cột TOC khác 0.
+        H = np.zeros((3, len(self.P)))
+        H[:, TOC] = IMU_SANG_THAN @ self.huong.T                       # đổi từ căn phòng sang thân xe
+        lech = np.array([toc_banh, 0, 0]) - H[:, TOC] @ self.van_toc   # đo được trừ đi đoán
+        S = H @ self.P @ H.T + NHIEU_BANH_XE ** 2 * np.eye(3)          # lệch cỡ nào thì bình thường
+        hop = lech @ np.linalg.solve(S, lech) < muc_cho_phep(3)        # cùng cách kiểm tra với các điểm
+        if hop or phai_tin:
+            self.sua(lech, H, NHIEU_BANH_XE)
+        return hop
+
     def sua_theo_diem(self, cac_vet):
         """Bước 3 và 4. cac_vet: mỗi điểm là một cặp (số thứ tự trong cửa sổ, hướng nhìn thấy điểm đó)."""
         cac_lech, cac_H = [], []
@@ -245,6 +276,12 @@ class TheoDoiDiem:
         return self.so_hieu, self.diem
 
 
+def troi_giua(cu, so_hieu, diem):
+    """Các điểm trôi mấy điểm ảnh so với hình cũ, lấy số đứng giữa. cu: số hiệu điểm -> vị trí ở hình cũ."""
+    troi = [np.linalg.norm(p - cu[s]) for s, p in zip(so_hieu, diem) if s in cu]
+    return np.median(troi) if troi else np.inf      # inf: vô cực. Không có điểm chung thì coi như trôi rất xa
+
+
 class GhepCameraImu:
     """Nhận từng hình, trả về vị trí. Lo phần sổ sách: điểm nào thấy ở hình nào."""
 
@@ -254,14 +291,19 @@ class GhepCameraImu:
         self.vet = {}                  # số hiệu điểm -> danh sách (số hiệu hình, hướng nhìn thấy)
         self.cac_hinh = []             # số hiệu các hình đang có trong cửa sổ
         self.dem, self.so_dung = 0, 0
-        self.gio_nho, self.da_nho = 0, {}   # hình đem ra so xem có trôi không: chụp lúc nào, số hiệu điểm -> vị trí
+        # Hai hình giữ lại để so xem điểm trôi bao xa. Mỗi hình gồm: chụp lúc nào, số hiệu điểm -> vị trí.
+        self.gio_nho, self.da_nho = 0, {}   # để biết có đang đứng yên không
+        self.gio_moc, self.moc = 0, {}      # hình gần nhất nằm trong cửa sổ, để biết đã nên nhớ thêm chưa
+        self.gio_banh = 0                   # lần gần nhất biết chắc bộ lọc còn đúng: bánh xe hoặc camera nói giống nó
 
-    def them_hinh(self, gio, so_hieu, diem):
-        """so_hieu, diem: điểm nào đang thấy ở đâu trên hình. Trả về False nếu còn đang đứng yên lúc đầu."""
+    def them_hinh(self, gio, so_hieu, diem, toc_banh=np.nan):
+        """so_hieu, diem: điểm nào đang thấy ở đâu trên hình. Trả về False nếu còn đang đứng yên lúc đầu.
+
+        toc_banh: tốc độ bánh xe lúc chụp (m/giây, lùi thì âm). Không có thì bỏ trống, máy hiểu là nan (không phải số).
+        """
         j = gan_nhat(self.gio_imu, gio)
-        troi = [np.linalg.norm(p - self.da_nho[s]) for s, p in zip(so_hieu, diem) if s in self.da_nho]
         if self.loc is None:
-            self.gio_nho, self.da_nho = gio, dict(zip(so_hieu, diem))
+            self.gio_nho, self.da_nho, self.gio_banh = gio, dict(zip(so_hieu, diem)), gio
             if gio - self.gio_imu[0] >= GIAY_DUNG_YEN * 1e9:
                 self.loc, self.i = BoLoc(self.xoay[:j + 1], self.gia_toc[:j + 1]), j
             return self.loc is not None
@@ -269,14 +311,26 @@ class GhepCameraImu:
         doan = slice(self.i, j + 1)
         self.loc.doan(self.xoay[doan], self.gia_toc[doan], self.gio_imu[doan])
         self.i = j
+        # Lệch nhau quá lâu thì phải tin bánh xe, không thì lỡ bộ lọc sai là từ đó bỏ hết mọi số đo đúng.
+        # Python xem "or" từ trái sang phải: không có số đo (isfinite: là số bình thường) thì khỏi gọi hàm sửa.
+        if not np.isfinite(toc_banh) or self.loc.sua_banh_xe(toc_banh, gio - self.gio_banh > CHO_TIN_BANH_XE * 1e9):
+            self.gio_banh = gio
         self.so_dung = 0
-        gan_dung_yen = troi and np.median(troi) < TROI_DUNG_YEN
+        gan_dung_yen = troi_giua(self.da_nho, so_hieu, diem) < TROI_DUNG_YEN
         if gan_dung_yen and gio - self.gio_nho < CHO_DUNG_YEN * 1e9:
             return True                # mới trôi một chút: hình này không cho biết gì thêm, mà cũng chưa chắc đứng yên
         self.gio_nho, self.da_nho = gio, dict(zip(so_hieu, diem))    # từ giờ so với hình này
         if gan_dung_yen:
             self.loc.sua_dung_yen()
+            self.gio_banh = gio        # camera thấy đứng yên mà bánh vẫn quay thì đúng là bánh trượt: đếm lại từ đầu
             return True
+
+        # Chạy chậm mà nhớ hết thì 11 hình chỉ dài 0,5 giây, các hình gần như chụp cùng một chỗ, không đo được xa gần.
+        # Nên chưa trôi đủ xa thì bỏ qua hình này. IMU đã cộng dồn ở trên rồi. Điểm nào mất dấu ở hình bị bỏ qua
+        # thì lần nhớ tới mới lấy ra dùng, với những lần thấy đã ghi trong sổ.
+        if gio - self.gio_moc < CHO_MOI_NHO * 1e9 and troi_giua(self.moc, so_hieu, diem) < TROI_MOI_NHO:
+            return True
+        self.gio_moc, self.moc = gio, dict(zip(so_hieu, diem))
 
         self.loc.nho_vi_tri()
         self.dem += 1
@@ -297,7 +351,10 @@ class GhepCameraImu:
         # Có hình mất dấu cả trăm điểm, dùng hết thì không kịp giờ. Nên xếp điểm thấy ở nhiều hình lên trước
         # (dấu trừ: xếp từ lớn tới nhỏ; bằng nhau thì giữ thứ tự cũ), lấy 12 điểm đầu, còn lại bỏ luôn.
         cac_vet.sort(key=lambda vet: -len(vet[0]))      # key: xếp theo số này
-        self.so_dung = self.loc.sua_theo_diem(cac_vet[:DIEM_MOI_HINH])
+        cac_vet = cac_vet[:DIEM_MOI_HINH]
+        self.so_dung = self.loc.sua_theo_diem(cac_vet)
+        if cac_vet and self.so_dung * 2 >= len(cac_vet):    # từ nửa số điểm trở lên hợp với bộ lọc: bộ lọc còn đúng
+            self.gio_banh = gio
         if day:
             self.loc.quen_vi_tri_cu()
             self.cac_hinh.pop(0)

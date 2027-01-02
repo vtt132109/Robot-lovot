@@ -28,13 +28,14 @@
 #define O 21                // ô mẫu rộng 21 x 21
 #define SO_LAN_DOI 10
 #define DU_NHO 0.03
+#define LECH_VE 1.0         // dò ngược về lệch chỗ cũ quá 1 điểm ảnh thì bỏ, giống python/theo_doi.py
 
 #define BIT_VT 16           // vị trí được nhân 65536
 #define BIT_TRON 10         // phần lẻ của vị trí lấy 10 bit
 #define BIT_SANG 5          // độ sáng được nhân 32
 #define N (O * O)
 
-typedef struct { int32_t x, y; } ViTri;   // struct: gói nhiều số lại thành một. Vị trí đã nhân 65536
+typedef struct { int32_t x, y; } VtNguyen;   // struct: gói nhiều số lại thành một. Vị trí đã nhân 65536
 
 // Một hình ở một cỡ, đã có viền. Mảng lúc nào cũng rộng bằng cỡ to nhất, hình nhỏ chỉ dùng một góc.
 typedef struct {
@@ -97,7 +98,7 @@ static int kep(int v, int toi_da) { return v < 0 ? 0 : v > toi_da ? toi_da : v; 
 
 // Cắt ô canh x canh có tâm ở vt, ghi vào o. Độ sáng đã nhân 32.
 // Mỗi giá trị trộn từ 4 điểm ảnh: trộn trái với phải trước, rồi trộn hàng trên với hàng dưới.
-static void cat_o(const Hinh* h, ViTri vt, int canh, int32_t o[O + 2][O + 2]) {
+static void cat_o(const Hinh* h, VtNguyen vt, int canh, int32_t o[O + 2][O + 2]) {
     int them = (LE - canh / 2) << BIT_VT;
     int gx = kep(vt.x + them, ((h->rong + 2 * LE - canh - 1) << BIT_VT) - 1);   // góc trên bên trái của ô
     int gy = kep(vt.y + them, ((h->cao + 2 * LE - canh - 1) << BIT_VT) - 1);
@@ -121,7 +122,7 @@ static float trong_64(float v) { return v < -64 ? -64 : v > 64 ? 64 : v; }
 
 // Dò một điểm trên một cỡ hình. vt: lúc vào là vị trí đoán, lúc ra là vị trí tìm được.
 // Trả về số lần đã dời, 0 nghĩa là ô trơn quá nên không dò được.
-static int do_mot_diem(const Hinh* truoc, const Hinh* nay, ViTri vt_mau, ViTri* vt) {
+static int do_mot_diem(const Hinh* truoc, const Hinh* nay, VtNguyen vt_mau, VtNguyen* vt) {
     int32_t o[O + 2][O + 2], dx[O][O], dy[O][O];
     int64_t s_m = 0, s_x = 0, s_y = 0, s_mm = 0, s_mx = 0, s_my = 0, s_xx = 0, s_xy = 0, s_yy = 0;
 
@@ -176,13 +177,13 @@ static int do_mot_diem(const Hinh* truoc, const Hinh* nay, ViTri vt_mau, ViTri* 
 }
 
 // Dò n điểm qua 4 cỡ hình, từ nhỏ tới to. lan[i][0] là số lần dời ở hình nhỏ nhất, lan[i][3] ở hình to nhất.
-static void theo_doi(const Hinh truoc[], const Hinh nay[], const ViTri* diem, int n, ViTri* moi, int lan[][SO_TANG]) {
+static void theo_doi(const Hinh truoc[], const Hinh nay[], const VtNguyen* diem, int n, VtNguyen* moi, int lan[][SO_TANG]) {
     // Lời dặn cho gcc: các điểm không dính nhau nên chia cho mọi nhân cùng làm. Chỉ có tác dụng khi có -fopenmp.
     #pragma omp parallel for schedule(dynamic, 4)
     for (int i = 0; i < n; i++) {
-        ViTri v = {diem[i].x >> SO_TANG, diem[i].y >> SO_TANG};     // >> 4 là chia 16
+        VtNguyen v = {diem[i].x >> SO_TANG, diem[i].y >> SO_TANG};     // >> 4 là chia 16
         for (int t = SO_TANG - 1; t >= 0; t--) {
-            ViTri mau = {diem[i].x >> t, diem[i].y >> t};
+            VtNguyen mau = {diem[i].x >> t, diem[i].y >> t};
             v.x *= 2;                                               // sang hình to gấp đôi
             v.y *= 2;
             lan[i][SO_TANG - 1 - t] = do_mot_diem(&truoc[t], &nay[t], mau, &v);
@@ -192,11 +193,61 @@ static void theo_doi(const Hinh truoc[], const Hinh nay[], const ViTri* diem, in
 }
 
 
+static int trong_hinh(VtNguyen v) {
+    return v.x >= 0 && v.y >= 0 && v.x <= (W - 1) << BIT_VT && v.y <= (H - 1) << BIT_VT;
+}
+
+// Chép hình xám vào giữa mảng có viền.
+static void chep_hinh(const Byte* hinh, Hinh* ra) {
+    ra->rong = W;
+    ra->cao = H;
+    for (int y = 0; y < H; y++) memcpy(&ra->d[LE + y][LE], hinh + y * W, W);
+}
+
+
+// ---------------- Hai hàm cho c/tu_di.c gọi ----------------
+
+#ifdef GOP   // chỉ có khi ghép chương trình
+
+static Hinh hai_hinh[2][SO_TANG];   // hình này và hình trước, mỗi hình 4 cỡ
+static int cua_nay;                 // hình này nằm ở chỗ số 0 hay số 1
+
+// Nhận hình mới rồi thu nhỏ. Hình đang giữ thành hình trước, khỏi phải chép đi chép lại.
+void nhan_hinh(const Byte* hinh) {
+    cua_nay = !cua_nay;             // ! là "không phải": 0 thành 1, 1 thành 0
+    chep_hinh(hinh, &hai_hinh[cua_nay][0]);
+    tao_cac_tang(hai_hinh[cua_nay]);
+}
+
+// Dò n điểm của hình trước sang hình này, rồi dò ngược về. Giống theo_doi_chac trong python/theo_doi.py,
+// trừ bước bỏ điểm sai. moi: chỗ tìm được. giu: 1 nếu dò được và dò ngược về đúng chỗ cũ.
+void do_hai_chieu(const double diem[][2], int n, double moi[][2], Byte* giu) {
+    static VtNguyen dau[TOI_DA], toi[TOI_DA], ve[TOI_DA];
+    static int lan_toi[TOI_DA][SO_TANG], lan_ve[TOI_DA][SO_TANG];
+    const Hinh *nay = hai_hinh[cua_nay], *truoc = hai_hinh[!cua_nay];
+    for (int i = 0; i < n; i++) {                          // nhân 65536, lrint là làm tròn
+        dau[i].x = lrint(diem[i][0] * (1 << BIT_VT));
+        dau[i].y = lrint(diem[i][1] * (1 << BIT_VT));
+    }
+    theo_doi(truoc, nay, dau, n, toi, lan_toi);
+    theo_doi(nay, truoc, toi, n, ve, lan_ve);
+    for (int i = 0; i < n; i++) {
+        moi[i][0] = toi[i].x / 65536.0;
+        moi[i][1] = toi[i].y / 65536.0;
+        // Số lần dời ở hình to nhất là 0 thì ô đó trơn quá, không dò được.
+        int duoc = lan_toi[i][SO_TANG - 1] > 0 && trong_hinh(toi[i]) && lan_ve[i][SO_TANG - 1] > 0 && trong_hinh(ve[i]);
+        giu[i] = duoc && hypot(ve[i].x - dau[i].x, ve[i].y - dau[i].y) < LECH_VE * 65536;   // hypot: cạnh huyền
+    }
+}
+
+#else        // không ghép thì file này tự chạy được một mình để kiểm tra
+
+
 // ---------------- Phần kiểm tra và đo giờ ----------------
 
 // static: mảng to thì để ở đây, không để trong hàm, vì chỗ nhớ dành cho hàm rất nhỏ.
 static Hinh truoc[SO_TANG], nay[SO_TANG];
-static ViTri diem[TOI_DA], toi[TOI_DA], ve[TOI_DA];
+static VtNguyen diem[TOI_DA], toi[TOI_DA], ve[TOI_DA];
 static int lan_toi[TOI_DA][SO_TANG], lan_ve[TOI_DA][SO_TANG];
 
 static void nap_hinh(const char* thu_muc, int cap, const char* loai, Hinh tang[SO_TANG]) {
@@ -204,9 +255,7 @@ static void nap_hinh(const char* thu_muc, int cap, const char* loai, Hinh tang[S
     char ten[100];
     snprintf(ten, sizeof ten, "klt%d.%s0.bin", cap, loai);
     doc_file(thu_muc, ten, tam, W * H);
-    tang[0].rong = W;
-    tang[0].cao = H;
-    for (int y = 0; y < H; y++) memcpy(&tang[0].d[LE + y][LE], tam + y * W, W);
+    chep_hinh(tam, &tang[0]);
 }
 
 // So 3 hình thu nhỏ với Python. Trả về số điểm ảnh lệch.
@@ -235,10 +284,6 @@ static int doc_so(const char* thu_muc, int cap, const char* loai, int32_t* so, i
     }
     fclose(f);
     return n;
-}
-
-static int trong_hinh(ViTri v) {
-    return v.x >= 0 && v.y >= 0 && v.x <= (W - 1) << BIT_VT && v.y <= (H - 1) << BIT_VT;
 }
 
 int main(int argc, char** argv) {
@@ -284,3 +329,5 @@ int main(int argc, char** argv) {
     printf(dat ? "DAT: giong het Python\n" : "CHUA DAT\n");
     return dat ? 0 : 1;
 }
+
+#endif

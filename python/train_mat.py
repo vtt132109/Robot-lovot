@@ -4,6 +4,9 @@
 # Chạy thử trên laptop (cắt ảnh trước bằng cat_mat_lfw.py):
 #   .venv\Scripts\python.exe python\train_mat.py --train data/lfw-112/train --vong 50
 # Đang train mà bị tắt ngang: chạy lại đúng lệnh cũ, thêm --tiep-tuc
+# Hai cách thử cho mạng giỏi hơn, mặc định đều tắt:
+#   --rong 1.5                                            mạng rộng hơn, vẫn hoàn toàn tự train
+#   --thay models/face_recognition_sface_2021dec.onnx     học theo SFace, nên KHÔNG còn là tự train hoàn toàn
 #
 # Cần có PyTorch, bản cho card NVIDIA (nặng khoảng 1,9 GB):
 #   .venv\Scripts\python.exe -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu130
@@ -11,6 +14,7 @@
 #   diem-luu.pt    mạng đã train và mọi thứ cần để train tiếp, ghi lại sau mỗi vòng
 #   nhat-ky.csv    loss và điểm của từng vòng, mở được bằng Excel
 #   cai-dat.json   các cài đặt của lần train này
+#   thay.npy       chỉ có khi dùng --thay: dãy số của thầy cho từng ảnh train
 # Đổi mạng sang kiểu file mà robot đọc được (.onnx): doi_onnx.py
 
 import argparse          # đọc các lựa chọn gõ sau tên file, ví dụ --vong 50
@@ -77,6 +81,7 @@ class BoAnh(Dataset):
 
     def __init__(self, thu_muc, lat_anh, bien_doi=False):
         self.lat_anh, self.bien_doi = lat_anh, bien_doi
+        self.thay = None       # bảng dãy số của thầy, mỗi ảnh một hàng. None là không có thầy
         self.cac_anh = []      # mỗi phần tử: (đường dẫn ảnh, số thứ tự của người)
         cac_nguoi = sorted(d for d in Path(thu_muc).iterdir() if d.is_dir())
         for so, nguoi in enumerate(cac_nguoi):
@@ -97,7 +102,45 @@ class BoAnh(Dataset):
             anh = anh[:, ::-1]
         if self.bien_doi:
             anh = bien_doi(np.ascontiguousarray(anh))   # OpenCV cần các điểm ảnh nằm liền nhau
+        if self.thay is not None:
+            return torch.from_numpy(chuan_hoa(anh)), nguoi, self.thay[i]
         return torch.from_numpy(chuan_hoa(anh)), nguoi
+
+
+class AnhChoThay(Dataset):
+    """Giống BoAnh, nhưng hỏi ảnh thứ i thì trả về dãy 128 số mà mạng thầy tính cho ảnh đó."""
+
+    def __init__(self, cac_anh, file_thay):
+        self.cac_anh, self.file_thay, self.thay = cac_anh, file_thay, None
+
+    def __len__(self):
+        return len(self.cac_anh)
+
+    def __getitem__(self, i):
+        if self.thay is None:          # mỗi tiến trình tự mở mạng thầy một lần, vì không gửi nó qua lại được
+            cv2.setNumThreads(1)       # đã chạy nhiều tiến trình rồi, mỗi cái chỉ dùng 1 luồng
+            self.thay = cv2.FaceRecognizerSF.create(self.file_thay, "")
+        # [0]: lấy hàng đầu của bảng 1 x 128. copy: chép ra, vì lần hỏi sau sẽ ghi đè lên bảng cũ.
+        return self.thay.feature(cv2.imread(self.cac_anh[i][0]))[0].copy()
+
+
+def hoi_thay(bo_train, file_thay, file_luu):
+    """Tính dãy số của thầy cho mọi ảnh train, một lần trước khi train, rồi ghi ra file.
+
+    Thầy chỉ xem ảnh gốc còn nét. Trò phải ra dãy số giống vậy dù ảnh đã bị --bien-doi làm xấu đi.
+    File có sẵn và đủ số ảnh thì dùng lại, nên có thể chép từ lần train khác có cùng --train và --thay.
+    """
+    if file_luu.exists() and len(np.load(file_luu)) == len(bo_train):
+        print(f"Dùng lại {file_luu}", flush=True)
+        return
+    bat_dau = time.time()
+    # Thầy chạy bằng CPU. os.cpu_count() // 2: nửa số luồng của máy, // là chia lấy phần nguyên.
+    nap = DataLoader(AnhChoThay(bo_train.cac_anh, file_thay), 64, num_workers=max(1, os.cpu_count() // 2))
+    bang = torch.cat(list(nap)).numpy()                    # nối các lô thành một bảng, đúng thứ tự ảnh
+    if not np.isfinite(bang).all():
+        sys.exit("Dãy số của thầy bị hỏng")
+    np.save(file_luu, bang)
+    print(f"Thầy đã xem {len(bang)} ảnh, {time.time() - bat_dau:.0f} giây", flush=True)
 
 
 @torch.no_grad()               # chỉ chấm điểm, không học, nên đỡ tốn bộ nhớ
@@ -146,6 +189,8 @@ def doc_lua_chon():
     p.add_argument("--dung-sau", type=int, default=0, help="dừng sớm sau vòng này để thử, 0 là không dừng")
     p.add_argument("--chan", type=float, default=float("inf"), help="chặn mỗi bước sửa không quá mức này")
     p.add_argument("--bien-doi", action="store_true", help="cắt lệch, làm mờ, đổi sáng, che bớt ảnh train")
+    p.add_argument("--rong", type=float, default=1.0, help="nhân số kênh của mạng lên mấy lần, ví dụ 1.5")
+    p.add_argument("--thay", default="", help="file .onnx của mạng giỏi hơn để học theo, trống là tự học")
     p.add_argument("--tiep-tuc", action="store_true", help="train tiếp từ lần trước")
     return p.parse_args()
 
@@ -172,6 +217,8 @@ def main():
         sys.exit(f"Không có gì để train tiếp trong {ra}")
 
     bo_train, bo_cham = BoAnh(chon.train, lat_anh=True, bien_doi=chon.bien_doi), BoAnh(chon.kiem_tra, lat_anh=False)
+    if chon.thay and not Path(chon.thay).exists():
+        sys.exit(f"Không thấy file mạng thầy: {chon.thay}")
     if len(bo_train) < chon.lo:
         sys.exit(f"Chỉ có {len(bo_train)} ảnh, ít hơn một lô {chon.lo} ảnh")
     print(f"Máy: {may} | train {len(bo_train)} ảnh, {bo_train.so_nguoi} người"
@@ -182,7 +229,9 @@ def main():
                            pin_memory=may == "cuda", persistent_workers=chon.tho > 0)
     nap_cham = DataLoader(bo_cham, 256)
 
-    mang, dau = MobileFaceNet().to(may), ArcFace(bo_train.so_nguoi).to(may)
+    mang, dau = MobileFaceNet(chon.rong).to(may), ArcFace(bo_train.so_nguoi).to(may)
+    # Có thầy thì mũi tên đại diện do keo_ve_thay đặt, không học bằng SGD nữa.
+    dau.dai_dien.requires_grad_(not chon.thay)
     # SGD là cách sửa các con số trong mạng theo hướng làm loss giảm.
     # weight_decay giữ các con số không quá lớn.
     bo_sua = torch.optim.SGD([{"params": mang.parameters(), "weight_decay": 4e-5},
@@ -202,6 +251,9 @@ def main():
             sys.exit("Số vòng, cỡ lô hoặc bộ ảnh khác lần trước, không train tiếp được")
         if da_luu.get("bien_doi", False) != chon.bien_doi:    # file cũ chưa ghi mục này, coi như không biến đổi
             sys.exit("Lần trước và lần này khác nhau ở --bien-doi, không train tiếp được")
+        # File cũ chưa ghi hai mục này, coi như mạng thường và không có thầy.
+        if (da_luu.get("rong", 1.0), da_luu.get("thay", "")) != (chon.rong, chon.thay):
+            sys.exit("Lần trước và lần này khác nhau ở --rong hoặc --thay, không train tiếp được")
         for ten, phan in cac_phan.items():
             phan.load_state_dict(da_luu[ten])
         vong_dau = da_luu["vong"] + 1
@@ -213,16 +265,23 @@ def main():
         with open(ra / "nhat-ky.csv", "w", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(["vong", "loss", "nhan_dung", "giay", "khac_nguoi"])
         print(f"Chưa train: nhận đúng {cham_diem(mang, nap_cham, may)[0]:.1%}", flush=True)
+        if chon.thay:
+            hoi_thay(bo_train, chon.thay, ra / "thay.npy")
+    if chon.thay:
+        bo_train.thay = np.load(ra / "thay.npy")      # train tiếp thì dùng lại file đã tính
 
     for vong in range(vong_dau, chon.vong + 1):
         bat_dau = time.time()
         mang.train()           # chuyển sang chế độ học
         tong_loss = 0.0
-        for lo_thu, (anh, nguoi) in enumerate(nap_train):
+        # *thay: gom những gì còn lại thành danh sách. Không có thầy thì danh sách rỗng.
+        for lo_thu, (anh, nguoi, *thay) in enumerate(nap_train):
             dau.goc_phat = tinh_goc_phat(vong - 1 + lo_thu / len(nap_train))
             anh, nguoi = anh.to(may, non_blocking=True), nguoi.to(may, non_blocking=True)
             with torch.autocast(may, dtype=torch.float16, enabled=may == "cuda"):
                 day_so = mang(anh)
+            if thay:                              # danh sách rỗng thì coi như False
+                dau.keo_ve_thay(day_so.float(), thay[0].to(may), nguoi)
             loss = dau(day_so.float(), nguoi)     # ArcFace cần chính xác nên tính bằng 32 bit
             if not torch.isfinite(loss):
                 sys.exit(f"Loss bị hỏng ở vòng {vong}. Thử giảm --toc-do.")
@@ -241,7 +300,7 @@ def main():
                 round(time.time() - bat_dau, 1), round(khac, 4)]
         with open(ra / "nhat-ky.csv", "a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(dong)
-        luu_an_toan({"vong": vong, "bien_doi": chon.bien_doi, "kieu": [chon.vong, chon.lo, bo_train.so_nguoi, len(bo_train)],
+        luu_an_toan({"vong": vong, "bien_doi": chon.bien_doi, "rong": chon.rong, "thay": chon.thay, "kieu": [chon.vong, chon.lo, bo_train.so_nguoi, len(bo_train)],
                      **{ten: phan.state_dict() for ten, phan in cac_phan.items()}}, file_luu)
         print(f"Vòng {vong}/{chon.vong}: loss {dong[1]:.2f}, nhận đúng {diem:.1%}, "
               f"khác người giống nhau {khac:.2f}, {dong[3]} giây", flush=True)

@@ -51,7 +51,7 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
   - Riêng phần ghép: khoảng 14 ms mỗi hình trên laptop. Cộng theo dõi điểm thì hơn 100 ms, chưa chạy kịp 20 hình/giây.
   - **Thử thêm hai bài bay nhanh hơn (02/01/2027):** `V1_02_medium` 8,6 cm, `V1_03_difficult` 7,7 cm, không đổi thuật toán. Chạy: `python\ghep.py V1_02_medium`. Nhưng bay nhanh thì khớp giờ phải chặt hơn: bài khó lệch 5 ms là 18–24 cm, 10 ms là 65–71 cm, 20 ms thì hỏng. Bảng đầy đủ: N2 trong `docs/ke-hoach-chi-tiet.md`.
   - **Chưa chắc:** mới thử ba bài trong cùng một phòng. Robot bánh xe chạy thẳng đều khó hơn nhiều (mục Chưa chốt, encoder).
-- **Nhận lại chỗ cũ** (`python/cho_cu.py`, 02/01/2027): cứ 0,3 m hoặc 15 độ thì nhớ một mốc, gặp lại mốc cũ thì tính chỗ đứng rồi kéo vị trí về. Sai số ba bài: 10,2 → 8,5 cm, 8,6 → 7,4 cm, 8,0 → 7,7 cm. Không nhận nhầm lần nào, nhưng bỏ sót nhiều. Chưa thử hai chỗ giống hệt nhau. Chi tiết: N6 trong `docs/ke-hoach-chi-tiet.md`.
+- **Nhận lại chỗ cũ** (`python/cho_cu.py`, 02/01/2027): cứ 0,3 m hoặc 15 độ thì nhớ một mốc, gặp lại mốc cũ thì tính chỗ đứng rồi kéo vị trí về. Sai số ba bài: 8,9 → 6,6 cm, 8,7 → 7,1 cm, 9,1 → 9,5 cm (bài khó không được lợi). Không nhận nhầm lần nào, nhưng bỏ sót nhiều. Bản C (`c/cho_cu.c`) giống Python, trên ARM của PYNQ-Z1 mỗi mốc 0,4 đến 0,5 giây, lâu nhất 1,2 giây, nên phải ở luồng riêng. Tắt máy bật lại thì đọc bản đồ cũ (`data/cho-da-nho.bin`), 7 đến 9 giây là biết mình ở đâu. Hai chỗ giống hệt nhau: 24 phòng giả, không nhầm phòng nào; phòng tường trơn thì hay không tìm ra chỗ. Chi tiết: N6, P1, P2 và P7 trong `docs/ke-hoach-chi-tiet.md`.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
@@ -277,8 +277,9 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - Cho chip KV260: kịp 200 MHz, 24.535 LUT (21%), 165 DSP (13%), ước 2,1 đến 2,7 ms. Cộng DPU B4096 thì khoảng 65% LUT, 70% DSP.
   - **[Chốt, 02/01/2027]** Dò điểm ở FPGA, thu nhỏ hình ở ARM (3,7 ms trên PYNQ-Z1), giữ bản C để đối chiếu.
   - Bảng đầy đủ: phần K của `docs/ke-hoach-chi-tiet.md`.
-- **Khối tìm góc FAST** (`python/tim_goc.py`, `systemc/tim_goc.cpp`, `c/tim_goc.c`, 02/01/2027). Ba bản giống hệt nhau và giống OpenCV. SystemC ước 3,66 ms ở 100 MHz; bản C trên ARM của PYNQ-Z1 mất khoảng 1,2 giây, nên khối này phải ở FPGA. Thay ORB bằng FAST thì việc 12 sai 11,03 cm (ORB 9,5) ở bài dễ, 8,0 cm (ORB 8,6) ở bài vừa. `theo_doi.py` vẫn dùng ORB. Chưa đưa lên FPGA.
-- **Phần ghép camera + IMU bằng C** (`c/ghep.c`, 02/01/2027), gồm cả lọc điểm sai. Giống Python trên cả ba bài (lệch chưa tới một phần tỉ cm). Từ N7, mỗi hình chỉ xét 12 điểm (`DIEM_MOI_HINH`, ở cả hai bản): ARM của PYNQ-Z1 trung bình 24 đến 27 ms, lâu nhất 33 ms (trước đó 146 ms). Sai số ba bài thành 10,2, 8,6 và 8,0 cm; các số của việc 12 ở trên đo trước lúc giới hạn. Mức trên KV260 là 20 ms, chưa đo được. Chi tiết: N5 và N7 trong `docs/ke-hoach-chi-tiet.md`.
+- **Khối tìm góc FAST** (`python/tim_goc.py`, `systemc/tim_goc.cpp`, `c/tim_goc.c`, 02/01/2027). Ba bản giống hệt nhau và giống OpenCV. SystemC ước 3,66 ms ở 100 MHz; bản C trên ARM của PYNQ-Z1 mất trung bình 0,38 giây (trước khi thêm bước loại sớm: 1,2 giây), nên khối này phải ở FPGA. Thay ORB bằng FAST thì việc 12 sai 11,03 cm (ORB 9,5) ở bài dễ, 8,0 cm (ORB 8,6) ở bài vừa. `theo_doi.py` vẫn dùng ORB. Chưa đưa lên FPGA.
+- **Phần ghép camera + IMU bằng C** (`c/ghep.c`, 02/01/2027), gồm cả lọc điểm sai. Giống Python trên cả ba bài (lệch chưa tới một phần tỉ cm). Từ N7, mỗi hình chỉ xét 12 điểm (`DIEM_MOI_HINH`, ở cả hai bản): ARM của PYNQ-Z1 trung bình 18 đến 25 ms, lâu nhất 34 ms. Từ P1, chạy chậm thì nhớ hình thưa ra. Sai số ba bài giờ là 8,9, 8,7 và 9,1 cm; các số của việc 12 ở trên đo trước hai chỗ sửa này. Mức trên KV260 là 20 ms, chưa đo được. Chi tiết: N5, N7 và P1 trong `docs/ke-hoach-chi-tiet.md`.
+- **Cả phần tự đi trong một chương trình C** (`c/tu_di.c`, 02/01/2027): thu nhỏ, KLT, lọc, FAST, ghép IMU, nhận lại chỗ cũ. Sai số ba bài 9,5, 8,4 và 9,6 cm, ngang Python. Trên ARM của PYNQ-Z1 mỗi hình khoảng 520 ms (FAST 383, KLT 104), nên hai khối đó phải ở FPGA. Chi tiết: P6 trong `docs/ke-hoach-chi-tiet.md`.
 - **Khối C đầu tiên: đổi xám + làm mờ** (`c/xam_mo.c`, 01/01/2027). Giống hệt Python từng điểm (0/307.200 điểm lệch), thử thêm 7 loại ảnh khác cũng vậy.
   - Chạy: `wsl -d Lovot -- bash -c "gcc -O2 c/xam_mo.c -o /tmp/xam_mo_c && /tmp/xam_mo_c"`.
   - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms.
@@ -332,7 +333,7 @@ HW = FPGA (khối HLS hoặc DPU). SW = ARM. Đây là **giả thuyết ban đ�
   - SFace có 27 lớp PReLU, không có trong bảng phép tính DPU hỗ trợ (UG1414), nên phải chạy trên ARM và DPU bị ngắt quãng. Mạng tự train chỉ có tích chập, ReLU và phép cộng.
   - Lớp 7×7 gần cuối của mạng tự train vừa B4096, nhưng theo tính toán thì quá to cho B512 và B1152. Nếu dùng cỡ nhỏ thì cho hai lớp cuối chạy trên ARM (rất nhẹ), không phải train lại. Bước chuẩn hóa ảnh đầu vào cũng chạy trên ARM.
   - YuNet: 6 lớp Sigmoid chạy trên ARM, phần còn lại hợp.
-  - Mới đối chiếu trên bảng, **chưa biên dịch thử mạng nào cho DPU**.
+  - Mạng tự train (`mat_bien_doi`) đã đổi sang 8 bit và biên dịch cho B4096 bằng công cụ AMD (02/01/2027, `dpu/chay.sh`): nhận đúng 94,7%, bản số thực 94,6%, cả mạng nằm trong một khối DPU. Chưa chạy trên board. YuNet chưa thử. Chi tiết: P8 trong `docs/ke-hoach-chi-tiet.md`.
 
 ### SLAM camera + IMU
 
@@ -424,7 +425,7 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 
 - Hai bài báo về KV260 ghi 117.120 LUT (S01 tr. 5, S02 tr. 9). Vẫn nên đối chiếu datasheet DS987 trước khi dùng để quyết định.
 - DPU và các khối HLS dùng chung bảng này. [Chốt, 02/01/2027] Có KV260 thì **thử DPU B4096 trước**, vì bản dựng sẵn cho KV260 chỉ có cỡ này ([DPU-PYNQ](https://github.com/Xilinx/DPU-PYNQ): PYNQ 3.0, Vitis AI 2.5). Trước đó nhắm B512–B1152; muốn dùng cỡ nhỏ thì phải tự dựng.
-  - Kho DPU-PYNQ đã đóng, và AMD ghi tài liệu Vitis AI (UG1414) là đã lỗi thời. Nên tải sẵn công cụ về giữ, hỏi trước khi tải. Danh sách, dung lượng và các bước biên dịch: N9 trong `docs/ke-hoach-chi-tiet.md`.
+  - Kho DPU-PYNQ đã đóng, và AMD ghi tài liệu Vitis AI (UG1414) là đã lỗi thời. Công cụ biên dịch đã tải 02/01/2027, nằm trong Docker của WSL `Lovot` (N9 và P8 trong `docs/ke-hoach-chi-tiet.md`). Bản PYNQ 3.0 và DPU dựng sẵn cho board thì chưa tải.
   - B4096 dùng **hết UltraRAM**, vượt trần 75%. Cộng khối KLT 28.767 LUT thì khoảng 68% LUT, còn trong trần; cộng khối ORB cỡ eSLAM thì khoảng 92%, không được. Ước cỡ, vì khối KLT đo trên chip khác.
 
 | DPU trên KV260     | LUT    | DSP | BRAM | UltraRAM  | Nguồn     |
@@ -511,7 +512,7 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 - Khi nào có KV260, khung và động cơ (hạn nộp: không có). Nếu tự mua KV260: MLAB (Hà Nội) 11,8 triệu chưa VAT, chưa gồm nguồn, phải hỏi còn hàng; DigiKey đang hết.
 - Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Đã tải và tách sẵn VFace100K trên server (4.161.743 ảnh, 99.955 người): 1 vòng hết 30,6 phút, vậy 10 vòng khoảng 5 tiếng, 40 vòng khoảng 20 tiếng. Đã train thật 10 vòng. Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
 - Encoder bánh xe: hỏi thầy động cơ được cấp có không. Với 1 camera + IMU, robot chạy thẳng đều hoặc cua đều thì không biết đúng quãng đường; thêm encoder thì biết được ([VINS on wheels](https://experts.umn.edu/en/publications/vins-on-wheels/)). Encoder không tốn cổng camera.
-  - **Đã giả lập (02/01/2027, `python/gia_lap_banh_xe.py`): cần encoder.** Không có thì chạy thẳng 4,5 m lệch 99 cm, vòng tròn đều thì hỏng; có thì lệch khoảng 3 cm. Một phần do bộ lọc: lỗi tưởng xe chạy chậm là đứng yên đã sửa (N10), còn cửa sổ 11 hình chỉ dài 0,5 giây thì chưa (P1). Chi tiết: N8 trong `docs/ke-hoach-chi-tiet.md`.
+  - **Đã giả lập (02/01/2027, `python/gia_lap_banh_xe.py`): cần encoder.** Sau khi sửa bộ lọc (N10, P1), không có encoder thì chạy thẳng 4,5 m lệch 7 cm, vòng tròn 15 m lệch 70 cm, quay nhanh hơn thì vẫn hỏng; có encoder thì lệch 1 đến 2 cm. Bộ lọc đã nhận được tốc độ bánh xe, cả Python và C, tự bỏ số đo lúc bánh trượt (P5). Chi tiết: N8, P1 và P5 trong `docs/ke-hoach-chi-tiet.md`.
 - Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
-- Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8 (giả lập: 91,2% còn 85,3%).
+- Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8 (công cụ AMD, mạng có biến đổi ảnh: 94,6% thành 94,7%, gần như không giảm).
 - "Fessi file" trong ghi chép gốc: tạm hiểu là _feasible_ (tính khả thi).

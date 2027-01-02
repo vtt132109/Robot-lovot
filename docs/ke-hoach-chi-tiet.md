@@ -699,20 +699,48 @@ Lập 02/01/2027. [Đề xuất]. Vẫn chỉ cần laptop, server và PYNQ-Z1. 
 
 | # | Việc | Xong khi | Chờ gì |
 | --- | --- | --- | --- |
-| P1 | Nhớ hình thưa ra khi robot chạy chậm | Robot bánh xe không encoder hết hỏng, EuRoC không kém quá 1 cm | Đang làm |
-| P2 | Nhận lại chỗ cũ bằng C | Giống Python trên ba bài, có giờ trên ARM | Đang làm |
+| P1 | Nhớ hình thưa ra khi robot chạy chậm | Robot bánh xe không encoder hết hỏng, EuRoC không kém quá 1 cm | Xong, còn sót lúc quay nhanh |
+| P2 | Nhận lại chỗ cũ bằng C | Giống Python trên ba bài, có giờ trên ARM | Xong |
 | P3 | Thử mạng mới với mặt nhỏ, ảnh xám, nhiều người lạ hơn | Có ngưỡng dùng thật, nhầm người lạ nhiều nhất 2% | Xong |
 | P4 | Train VFace100K 10 vòng có biến đổi ảnh | So với 94,6% | Server, từ 18:02, khoảng 5 tiếng rưỡi |
-| P5 | Đưa encoder vào `ghep.py` rồi `ghep.c` | Giả lập lệch dưới 5 cm, bánh trượt thì tự bỏ qua | P1 |
-| P6 | Ghép các khối C của phần tự đi thành một chương trình: thu nhỏ, tìm góc, KLT, ghép IMU, nhận lại chỗ cũ | Đọc hình EuRoC ra vị trí, sai số ngang bản Python, biết giờ của cả dây chuyền | P1, P2 |
-| P7 | Lưu các chỗ đã nhớ để bật máy lại vẫn dùng, thử hai chỗ giống nhau | Bật lại vẫn nhận ra chỗ cũ, không nhận nhầm | P2 |
-| P8 | Tải công cụ DPU, biên dịch thử mạng tự train | Ra file chạy cho B4096, điểm 8 bit thật so với 93,4% | Người dùng đồng ý tải 6,4 GB và điều khoản của AMD |
+| P5 | Đưa encoder vào `ghep.py` rồi `ghep.c` | Giả lập lệch dưới 5 cm, bánh trượt thì tự bỏ qua | Xong, mới thử trên xe giả lập |
+| P6 | Ghép các khối C của phần tự đi thành một chương trình: thu nhỏ, tìm góc, KLT, ghép IMU, nhận lại chỗ cũ | Đọc hình EuRoC ra vị trí, sai số ngang bản Python, biết giờ của cả dây chuyền | Xong, ARM chưa kịp giờ nếu thiếu FPGA |
+| P7 | Lưu các chỗ đã nhớ để bật máy lại vẫn dùng, thử hai chỗ giống nhau | Bật lại vẫn nhận ra chỗ cũ, không nhận nhầm | Xong, còn yếu ở phòng tường trơn |
+| P8 | Tải công cụ DPU, biên dịch thử mạng tự train | Ra file chạy cho B4096, điểm 8 bit thật so với 93,4% | Xong |
 
 Thứ tự: P1 đến P4 làm cùng lúc, rồi P5, P6, P7. P8 làm lúc nào cũng được.
 
 - **P5:** encoder chỉ báo tốc độ bánh xe, thêm một bước sửa giống bước "đứng yên". Phải đo cỡ bánh xe cho đúng, và bỏ qua khi bánh trượt (số đo lệch quá nhiều so với đoán). Chưa biết động cơ có encoder không, nên chỉ thử bằng giả lập.
 - **P6:** chưa có khối tìm điểm nào bằng C ngoài FAST, mà FAST làm bài dễ kém đi 1,5 cm. Chấp nhận, vì khối này sẽ nằm ở FPGA.
 - **P7:** sợ nhất là nhận nhầm. Hai cánh cửa giống nhau thì phải đợi thêm vài hình nữa cùng đồng ý mới kéo.
+
+**Kết quả P1 (02/01/2027):** bộ lọc chỉ nhớ thêm hình khi các điểm đã trôi 6 điểm ảnh kể từ hình nhớ gần nhất, hoặc đã qua 0,3 giây. Cả `python/ghep.py` và `c/ghep.c`, hai bản giống nhau trên ba bài. Các số ở N6, N7, N8, N10 đo trước chỗ sửa này.
+
+| Lệch vị trí | Trước | Sau |
+| --- | --- | --- |
+| Xe giả lập, không encoder, thẳng 4,5 m (3 lần, lần giữa / tệ nhất) | 99 / 251 cm | **7 / 28 cm** |
+| Xe giả lập, không encoder, vòng tròn 15 m | hỏng | **70 / 71 cm** |
+| Xe giả lập, không encoder, đi, dừng, quay | 110 / 189 cm | **12 / 17 cm** |
+| Xe giả lập, có encoder, ba kiểu chạy, lần giữa | khoảng 3 cm | 1,0 đến 2,0 cm |
+| EuRoC V1_01 / V1_02 / V1_03 | 10,2 / 8,6 / 8,0 cm | 8,9 / 8,7 / 9,1 cm |
+| EuRoC, thêm nhận lại chỗ cũ | 8,5 / 7,4 / 7,7 cm | 6,6 / 7,1 / 9,5 cm |
+| ARM của PYNQ-Z1, trung bình | 24 đến 27 ms (hai bài) | 18,3 / 25,0 / 22,5 ms, lâu nhất 34 ms |
+
+- **Vẫn nên có encoder.** Quay cũng làm điểm trôi dù xe không dời chỗ. Vòng tròn quay nhanh hơn một chút (0,4 rad/giây) mà không encoder thì vẫn lệch hàng chục mét.
+- **Đổi lại:** bài khó V1_03 kém đi khoảng 1 cm, và ở bài này nhận lại chỗ cũ không còn giúp (9,1 thành 9,5 cm).
+- Cách khác là trừ phần quay ra trước khi so. Không hỏng lần nào (tệ nhất 1,2 m), nhưng bài khó mà giờ lệch 5 ms thì lên 34 cm, nên chưa dùng. Robot bánh xe chạy chậm hơn bài khó nhiều, có robot thật thì nên thử lại cách này.
+
+**Kết quả P2 (02/01/2027):** `c/cho_cu.c` nhận ra đúng các chỗ như Python trên ba bài (47, 57, 23 lần). Dữ liệu mẫu tạo bằng `python/do_cho_cu.py`.
+
+| Mỗi lần nhớ một mốc, trên ARM của PYNQ-Z1 | V1_01 | V1_02 | V1_03 |
+| --- | --- | --- | --- |
+| Trung bình | 523 ms | 528 ms | 406 ms |
+| Lâu nhất | 1.067 ms | 1.159 ms | 907 ms |
+
+- Khoảng 90% thời gian là so hình mới với mọi mốc cũ, nên càng nhớ nhiều mốc càng lâu. Chưa tính giờ tìm điểm ORB.
+- Vì vậy phải chạy ở luồng riêng như đã chốt. Chưa thử chạy chung với bộ lọc trên ARM.
+- Nhớ nhiều nhất 1.000 mốc, hết 36 MB. Đầy thì vẫn nhận ra chỗ cũ, chỉ không nhớ thêm. Ba bài này dùng 197 đến 248 mốc.
+- **Tìm ra và sửa một lỗi, cả hai bản:** đứng yên hơn 10 giây rồi đi tiếp thì mốc kế tiếp chỉ biết chỗ của 54 điểm thay vì 161. Sửa xong còn đủ 161.
 
 **Kết quả P3 (02/01/2027):** mạng `mat_bien_doi` hơn mạng VFace100K cũ, nhất là khi mặt nhỏ.
 
@@ -738,6 +766,97 @@ Gọi đúng tên khi mặt nhỏ, ảnh màu / ảnh xám. Mỗi mạng dùng n
 - Đăng ký 10 ảnh: 143/144, 5 ảnh: 140, 3 ảnh: 137. Nên chụp ít nhất 5 ảnh mỗi người.
 - Ở 22 điểm ảnh với ảnh xám, hỏng là do YuNet chỉ tìm thấy 70% số mặt.
 - Chưa thử: hình nhòe, thiếu sáng, mạng 8 bit, người nhà giống nhau.
+
+**Kết quả P8 (02/01/2027):** mạng `mat_bien_doi` đã đổi sang 8 bit và biên dịch được cho DPU B4096 của KV260, bằng công cụ thật của AMD (Vitis AI 2.5). Chưa chạy trên board.
+
+| Dạng của mạng | Nhận đúng (cho nhầm 1%) |
+| --- | --- |
+| Số thực 32 bit | 94,6% |
+| 8 bit, bản tự giả lập (`thu_int8.py`) | 93,4% |
+| **8 bit, công cụ AMD** | **94,7%** |
+
+- Hơn bản số thực 0,1 điểm chỉ là may rủi, coi như không mất gì. Đã kiểm tra là nó làm tròn thật: đầu ra chỉ còn 131 giá trị khác nhau, dãy số giống bản gốc trung bình 98,8%, thấp nhất 97,5% (40 ảnh).
+- Cả mạng nằm trong một khối DPU, kể cả lớp 7×7. ARM chỉ chuẩn hóa ảnh và so dãy số. File ra 1,5 MB, nằm ở `data/dpu/mat/mat.xmodel`.
+- Chạy lại: lệnh ở đầu `dpu/chay.sh`, hết vài phút. Bộ công cụ chiếm khoảng 27 GB trong WSL ở ổ D. Phải giới hạn bộ nhớ (`--memory 4g`), không thì laptop hết RAM.
+- **Chưa biết:** tốc độ trên DPU thật. Chưa thử YuNet: phải cắt phần cuối và dùng bản PyTorch.
+
+**Kết quả P5 (02/01/2027):** bộ lọc nhận thêm tốc độ bánh xe, cả `python/ghep.py` và `c/ghep.c`. Không đưa vào thì kết quả ba bài EuRoC y hệt cũ. Mới thử trên xe giả lập.
+
+| Lệch vị trí, có encoder (3 lần, lần giữa / tệ nhất) | Trước | Sau |
+| --- | --- | --- |
+| Thẳng 4,5 m | 2,0 / 3,7 cm | 2,0 / 3,7 cm |
+| Vòng tròn 15 m | 1,0 / 1,2 cm | 0,8 / 1,2 cm |
+| Đi, dừng, quay, bánh trượt 1 giây | 8,2 / 9,4 cm | **1,2 / 2,0 cm** |
+| Đi, dừng, quay, encoder báo dư 5% | 9,0 / 9,3 cm | 9,0 / 9,3 cm |
+
+- Bánh xe nói khác hẳn bộ lọc thì coi là bánh trượt, bỏ số đo đó. Khác suốt 3 giây mà camera không đồng ý với bộ lọc thì mới tin bánh xe, để lỡ bộ lọc sai thì còn sửa được.
+- **Phải đo đúng cỡ bánh xe:** sai 5% thì quãng đường sai 5%. Cho máy tự đoán cỡ bánh thì đường thẳng đỡ nhưng vòng tròn kém đi, nên không làm.
+- **Còn yếu:** bánh trượt 8 giây liền trên vòng tròn thì lệch khoảng 105 cm (3 lần).
+- **Khi có xe thật phải thêm:** khoảng cách từ IMU tới trục bánh xe. Giờ đang coi như nằm ngay giữa trục.
+- Bản C giống Python trên ba bài EuRoC và một bài xe giả lập có bánh trượt 8 giây, camera bị bịt 4 giây (`python/do_banh_xe.py` tạo dữ liệu, chạy `ghep_c banh_xe`). Chưa đo giờ trên ARM.
+
+**Kết quả P6 (02/01/2027):** `c/tu_di.c` đọc hình và IMU của EuRoC rồi tự ra vị trí, không cần Python lúc chạy. Hình PNG phải đổi trước một lần bằng `python/do_tu_di.py`. Cách chạy ghi ở đầu file `.c`.
+
+| Sai số cả đường đi | V1_01 dễ | V1_02 vừa | V1_03 khó |
+| --- | --- | --- | --- |
+| Chương trình C, điểm FAST | 9,5 cm | 8,4 cm | 9,6 cm |
+| Python, điểm FAST | 9,8 cm | 8,6 cm | 9,2 cm |
+| Python, điểm ORB | 8,9 cm | 8,7 cm | 9,1 cm |
+| Chương trình C, sau khi nhận lại chỗ cũ | 5,6 cm | 6,4 cm | 9,5 cm |
+
+Giờ mỗi hình trên ARM của PYNQ-Z1, 1 nhân, 300 hình đầu của V1_02 (mức là 50 ms):
+
+| Việc | Trung bình | Lâu nhất |
+| --- | --- | --- |
+| Thu nhỏ hình | 4,9 ms | 7,8 ms |
+| Dò điểm KLT | 103,7 ms | 152,1 ms |
+| Lọc điểm sai | 2,8 ms | 3,1 ms |
+| Tìm góc FAST | 383,4 ms | 621,2 ms |
+| Chọn thêm điểm mới | 7,5 ms | 13,1 ms |
+| Ghép với IMU | 17,3 ms | 33,5 ms |
+| **Cả hình** | **519,5 ms** | 742,0 ms |
+
+- File vị trí trên board giống hệt laptop từng byte.
+- **Muốn kịp giờ thì KLT và FAST phải ở FPGA.** Lấy số KLT đã đo trên FPGA (4,1 đến 5,5 ms) và số FAST mô phỏng (3,7 ms) thì cả hình khoảng 41 ms. Đây là cộng thử, chưa chạy thật, chưa tính giờ chép dữ liệu. Hình xấu nhất có thể lên khoảng 65 ms.
+- FAST bản C nhanh hơn trước vì loại sớm điểm chắc chắn không phải góc, kết quả không đổi.
+- Mô tả điểm để nhận lại chỗ cũ là bản tự viết (BRIEF có xoay theo hướng). Số lần nhận ra chỗ cũ: 52, 46 và 15; dùng mô tả ORB của OpenCV thì 47, 58 và 29. Vậy bản tự viết **yếu hơn ở bài khó**.
+- **Chưa làm:** nhận lại chỗ cũ chưa ở luồng riêng; lưu và đọc bản đồ chưa nối vào chương trình này; chưa chạy cả bài trên board. Trong 300 hình này chưa có lần nào gặp lại chỗ cũ.
+
+**Kết quả P7 (02/01/2027):** robot lưu được các chỗ đã nhớ ra file, bật máy lại thì tự tìm ra mình đang đứng đâu trong bản đồ cũ. Cả `python/cho_cu.py` và `c/cho_cu.c`, dùng chung một kiểu file.
+
+Nhớ ở V1_01, tắt máy, rồi chạy bài khác trong cùng phòng:
+
+| Bài sau khi bật lại | Biết mình ở đâu sau | Lệch lúc đó | Lệch cả đoạn sau đó | Nhận nhầm chỗ |
+| --- | --- | --- | --- | --- |
+| V1_02 vừa | 6,8 giây | 15,8 cm | 6,6 cm | 0 |
+| V1_03 khó | 9,0 giây | 5,2 cm | 14,3 cm | 0 |
+
+Hai chỗ giống hệt nhau: vẽ 24 phòng giả có hai cánh cửa y hệt hoặc gạch lặp lại, mỗi phòng thử 3 tình huống.
+
+| Số phòng bị nhảy nhầm chỗ | Trước | Sau |
+| --- | --- | --- |
+| Chạy một lần, đi từ cửa A sang cửa B | 9/24 | 0/24 |
+| Bật lại ở cửa B, bản đồ chỉ có cửa A | 8/24 | 0/24 |
+| Bật lại ở cửa B, bản đồ có cả hai | 10/24 | 0/24 |
+
+- **Cách chặn:** chỗ vừa nhận ra mà lệch hơn 0,5 m hoặc 10 độ so với chỗ đang tưởng, hoặc vừa bật máy, thì chưa tin. Phải nhận ra thêm một thứ khác, cách thứ đầu ít nhất 1 m, mà cũng chỉ về cùng một chỗ.
+- Chạy bình thường không đổi: 6,6, 7,1 và 9,5 cm, nhận ra 49, 57 và 31 lần.
+- **Còn yếu:** phòng tường trơn chỉ có hai cửa giống nhau thì bật lại thường không tìm ra chỗ (8/8 phòng khi bản đồ chỉ có cửa A, 6/8 khi có cả hai). Gạch lặp lại thì không tìm ra 8/8 và 7/8. Hai căn phòng giống hệt nhau vẫn có thể lừa được.
+- Mỗi lần chạy lại nhớ thêm chỗ mới, chưa có phần bỏ bớt. Bản C đầy 1.000 chỗ thì thôi nhớ thêm.
+- File bản đồ nằm ở `data/cho-da-nho.bin`, không lên GitHub vì là bản đồ của phòng thật. Chưa thử phòng thật, đồ đạc bị dời chỗ, và giờ trên ARM.
+
+**Cách train tiếp theo (tra 02/01/2027):** làm sau khi P4 xong, trên VFace10K 40 vòng để so thẳng với 94,6%.
+
+| Cách | Bài báo nói gì | Thời gian ước | Trạng thái |
+| --- | --- | --- | --- |
+| Mạng rộng hơn, `--rong 1.5`: 2,0 triệu tham số, phép tính gấp 2,2 lần | [PocketNet](https://arxiv.org/abs/2108.10710): 0,92 lên 1,68 triệu tham số thì 91,62 lên 92,63 (train ảnh thật) | 3 đến 4,5 tiếng | Đã xếp hàng trên server |
+| Học theo SFace, `--thay` | [AdaDistill](https://arxiv.org/html/2407.01332v1): trung bình 5 bộ thử 85,11 lên 92,07 (ảnh máy tạo) | khoảng 2,5 tiếng | Đã viết, chờ người dùng quyết |
+| Cả hai | chưa có số | 3 đến 4,5 tiếng | Chờ người dùng quyết |
+
+- Thử nhỏ trên LFW, 20 vòng: mạng rộng được 45,8 và 42,6%, mạng thường 41,8 và 41,8%. Học theo SFace được 40,4%, chưa thấy hơn. Bộ này nhỏ nên chưa nói lên nhiều.
+- Mạng rộng đã thử biên dịch: vẫn nằm trong một khối DPU B4096, xuống 8 bit mất 0,2 điểm (bản train thử nhỏ).
+- **Học theo SFace thì không còn là tự train hoàn toàn.** Thầy yêu cầu mạng tự train, nên phải hỏi trước. Người trong LFW cũng có thể đã nằm trong ảnh train của SFace, làm điểm đẹp hơn thật.
+- Mỗi cách chạy một lần, chênh 1 đến 2 điểm chưa chắc là hơn.
 
 **Phải chờ hàng hoặc chờ thầy:** IMU và camera (I2 đến I4, I7 đến I9, C5), encoder thật, KV260. **Chỉ làm khi người dùng bảo:** đưa FAST lên FPGA.
 

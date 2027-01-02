@@ -108,6 +108,22 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
 32. **Chọn ngưỡng cho mạng mới với 5.744 người lạ:** ngưỡng 0,39 nhầm khoảng 1,4% và gọi đúng 143/144, ngưỡng 0,42 nhầm 0,6% và đúng 139/144
     - Mặt rộng 28 điểm ảnh vẫn gọi đúng 96 đến 97%, mạng cũ 83 đến 89%.
     - Mỗi người nên đăng ký ít nhất 5 ảnh.
+33. **Viết phần nhận lại chỗ cũ bằng C** (`c/cho_cu.c`): giống Python trên ba bài, ARM của PYNQ-Z1 mất khoảng 0,4 đến 0,5 giây mỗi mốc, lâu nhất 1,2 giây, nên phải chạy ở luồng riêng
+    - Sửa một lỗi ở cả hai bản: đứng yên hơn 10 giây thì mốc kế tiếp bị mất nhiều điểm.
+34. **Đổi mạng nhận mặt sang 8 bit và biên dịch cho KV260** bằng công cụ của AMD (`dpu/`): nhận đúng 94,7%, bản số thực 94,6%, cả mạng chạy được trên DPU
+    - Chưa chạy trên board thật nên chưa biết nhanh chậm. Mạng tìm mặt (YuNet) chưa thử.
+35. **Tìm cách train tốt hơn:** đã viết hai cách, mạng rộng gấp rưỡi và học theo SFace. Mạng rộng xếp hàng chạy trên server sau lần train bộ lớn, học theo SFace thì chờ quyết định vì không còn là tự train hoàn toàn
+36. **Bộ lọc nhớ hình thưa ra khi chạy chậm** (`python/ghep.py`, `c/ghep.c`): xe giả lập không encoder chạy thẳng lệch 99 cm còn 7 cm, vòng tròn từ hỏng còn 70 cm
+    - Ba bài EuRoC thành 8,9, 8,7 và 9,1 cm (trước 10,2, 8,6, 8,0). ARM của PYNQ-Z1 trung bình 18 đến 25 ms, lâu nhất 34 ms.
+    - Quay nhanh mà không có encoder thì vẫn hỏng, nên vẫn cần encoder.
+37. **Đưa tốc độ bánh xe (encoder) vào bộ lọc**, cả Python và C: xe giả lập bị trượt bánh 1 giây thì lệch 1,2 cm, trước đó 8,2 cm
+    - Chưa có encoder thật nên mới thử trên xe giả lập. Cỡ bánh xe phải đo đúng, sai 5% thì quãng đường sai 5%.
+38. **Tắt máy bật lại vẫn nhớ chỗ cũ** (`python/cho_cu.py`, `c/cho_cu.c`): khoảng 7 đến 9 giây là biết mình đang đứng đâu trong bản đồ cũ
+    - Thử 24 phòng giả có hai chỗ giống hệt nhau: trước 8 đến 10 phòng bị nhận nhầm, giờ 0.
+    - Phòng tường trơn hoặc gạch lặp lại thì hay không tìm ra chỗ.
+39. **Cả phần tự đi chạy trong một chương trình C** (`c/tu_di.c`): đọc hình và IMU rồi tự ra vị trí, lệch 8,4 đến 9,6 cm, ngang bản Python
+    - Chạy trên PYNQ-Z1 giống hệt laptop, nhưng mỗi hình mất khoảng 520 ms, mức là 50 ms. Tìm góc và dò điểm chiếm gần hết, hai việc này phải ở FPGA.
+    - Mô tả điểm tự viết còn yếu ở bài khó: nhận ra chỗ cũ 15 lần, dùng ORB của OpenCV thì 29 lần.
 
 ### Vướng mắc và cách xử lý
 

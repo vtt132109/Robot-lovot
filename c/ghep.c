@@ -7,6 +7,7 @@
 // Cần có dữ liệu mẫu trước:  .venv\Scripts\python.exe python\do_ghep.py V1_02_medium
 // Chạy trong PowerShell (đứng ở thư mục Robot-lovot):
 //   wsl -d Lovot -- bash -c "gcc -O3 c/ghep.c -o /tmp/ghep_c -lm && /tmp/ghep_c V1_02_medium"
+// Thử bài giả lập có encoder bánh xe: chạy python\do_banh_xe.py trước, rồi thay V1_02_medium bằng banh_xe.
 //
 // Ba chỗ tính khác Python cho nhanh, nhưng kết quả như nhau:
 //   - Giải phương trình bằng cách Cholesky: tách bảng S thành L x L lật, với L chỉ có nửa dưới.
@@ -36,9 +37,13 @@ enum { HUONG = 0, TOC = 3, VT = 6, B_XOAY = 9, B_GIA = 12 };
 #define TIEU_CU 458.654
 #define NHIEU_DIEM (1.0 / TIEU_CU)
 #define NHIEU_DUNG 0.02
+#define NHIEU_BANH_XE 0.01      // tốc độ bánh xe lệch khoảng 1 cm/giây
 #define GIAY_DUNG_YEN 4
 #define TROI_DUNG_YEN 0.3       // điểm trôi dưới 0,3 điểm ảnh thì coi như camera chưa nhúc nhích
 #define CHO_DUNG_YEN 0.5        // chưa nhúc nhích suốt 0,5 giây thì mới chắc là đứng yên
+#define TROI_MOI_NHO 6          // điểm trôi 6 điểm ảnh kể từ hình đã nhớ gần nhất thì mới nhớ thêm hình mới
+#define CHO_MOI_NHO 0.3         // nhưng quá 0,3 giây thì vẫn nhớ
+#define CHO_TIN_BANH_XE 3       // bánh xe nói khác hẳn bộ lọc suốt 3 giây mà camera không bênh bộ lọc thì tin bánh xe
 #define TRONG_LUC 9.81
 #define SO_LAN_THU 100
 #define LECH_TOI_DA 2.0
@@ -50,11 +55,11 @@ static const double XOAY_CAM[3][3] = {{0.0148655429818, -0.999880929698, 0.00414
 static const double CHO_CAM[3] = {-0.0216401454975, -0.064676986768, 0.00981073058949};
 static const double NHIEU_IMU[4] = {1.6968e-4, 2.0e-3, 1.9393e-5, 3.0e-3};   // xoay, gia tốc, hai tốc độ trôi
 
-typedef struct { double gio, xoay[3], gia[3]; } Imu;       // một lần đo IMU, giờ tính bằng nano giây
-typedef struct { double xoay[3][3], cho[3]; } ViTri;       // hướng và chỗ đứng
-
 // Sổ ghi một điểm: đã thấy ở những hình nào, theo hướng nào.
 typedef struct { int so_hieu, n, hinh[CUA_SO]; double thay[CUA_SO][2]; } Vet;
+
+// Một hình giữ lại để so xem điểm trôi bao xa: chụp lúc nào, có n điểm nào, ở đâu.
+typedef struct { double gio; int n, so[TOI_DA]; double diem[TOI_DA][2]; } HinhGiu;
 
 // Toàn bộ trí nhớ của phần ghép. static ở đầu file: chỉ file này dùng, và ban đầu toàn số 0.
 static struct {
@@ -64,11 +69,11 @@ static struct {
     ViTri cu[CUA_SO];                // cửa sổ các vị trí cũ
     int so_cu;                       // đang nhớ mấy vị trí
     double P[RONG_P][RONG_P];        // độ không chắc, chỉ dùng GOC + 6 * so_cu hàng đầu
-    Vet vet[2 * TOI_DA];             // điểm đang thấy, cộng điểm mất dấu lúc đứng yên
+    Vet vet[2 * TOI_DA];             // điểm đang thấy, cộng điểm mất dấu ở các hình không nhớ
     int so_vet, so_dung;
-    double truoc_gio;                // hình đem ra so xem có trôi không: chụp lúc nào,
-    int truoc_n, truoc_so[TOI_DA];   // có những điểm nào, ở đâu
-    double truoc[TOI_DA][2];
+    HinhGiu dung;                    // để biết có đang đứng yên không
+    HinhGiu moc;                     // hình gần nhất nằm trong cửa sổ, để biết đã nên nhớ thêm chưa
+    double gio_banh;                 // lần gần nhất biết chắc bộ lọc còn đúng: bánh xe hoặc camera nói giống nó
 } m;
 
 
@@ -201,7 +206,7 @@ static void doan_quy_luat(const double a[][2], const double b[][2], const int* c
 
 // Đầu vào: n cặp vị trí trên hai hình, và các số thứ tự bốc sẵn. giu: 1 là giữ, 0 là bỏ.
 // chon[lần][8] do bên gọi bốc ngẫu nhiên. Trả về số cặp được giữ.
-static int loai_sai(const double truoc[][2], const double nay[][2], int n, const int chon[SO_LAN_THU][8], Byte* giu) {
+int loai_sai(const double truoc[][2], const double nay[][2], int n, const int chon[SO_LAN_THU][8], Byte* giu) {
     static double a[TOI_DA][2], b[TOI_DA][2];
     Byte theo[TOI_DA];
     int nhieu_nhat = 0;
@@ -518,6 +523,38 @@ static double muc_cho_phep(int n) {
     return n * t * t * t;
 }
 
+// Sửa theo bánh xe: xe chạy tới với tốc độ toc_banh (m/giây), không trượt ngang, không bay lên.
+// Trả về 1 nếu số đo hợp với điều bộ lọc đang nghĩ. Không hợp thì chắc là bánh trượt: bỏ, trừ khi phai_tin là 1.
+// shortcut: coi IMU nằm ngay giữa trục bánh xe, xem ghi chú ở sua_banh_xe trong python/ghep.py.
+static int sua_banh_xe(double toc_banh, int phai_tin) {
+    double H[3][3], lech[3] = {toc_banh, 0, 0}, S[3][3], thu[3], tong = 0;
+    // H đổi vận tốc từ căn phòng sang thân xe. Trục x, y, z của xe là trục z, -x, -y của camera,
+    // mà trục của camera trong căn phòng chính là các cột của bảng cam.
+    double cam[3][3];
+    nhan3(m.o.xoay, XOAY_CAM, cam);
+    for (int k = 0; k < 3; k++) {
+        H[0][k] = cam[k][2];
+        H[1][k] = -cam[k][0];
+        H[2][k] = -cam[k][1];
+    }
+    for (int i = 0; i < 3; i++) {
+        for (int k = 0; k < 3; k++) lech[i] -= H[i][k] * m.toc[k];           // đo được trừ đi đoán
+        for (int j = 0; j < 3; j++) {                                        // S = H P Ht + nhiễu
+            S[i][j] = i == j ? NHIEU_BANH_XE * NHIEU_BANH_XE : 0;
+            for (int a = 0; a < 3; a++)
+                for (int b = 0; b < 3; b++) S[i][j] += H[i][a] * m.P[TOC + a][TOC + b] * H[j][b];
+        }
+    }
+    // Lệch lớn cỡ này có bình thường không? Cùng cách kiểm tra với các điểm.
+    memcpy(thu, lech, sizeof thu);
+    int hop = cholesky(&S[0][0], 3, 3);
+    giai_xuoi(&S[0][0], 3, 3, thu);
+    for (int i = 0; i < 3; i++) tong += thu[i] * thu[i];
+    hop = hop && tong < muc_cho_phep(3);                                     // &&: cả hai cùng đúng
+    if (hop || phai_tin) sua(&H[0][0], 3, 3, 3, TOC, lech, NHIEU_BANH_XE);   // ||: một trong hai đúng là được
+    return hop;
+}
+
 // Bảng gom phương trình của mọi điểm: nửa trên của G, và độ lệch đi kèm.
 static double G[RONG_H][RONG_H], g_lech[RONG_H];
 
@@ -613,44 +650,46 @@ static int nho_hon(const void* a, const void* b) {
     return (x > y) - (x < y);
 }
 
-// Các điểm trôi bao nhiêu so với hình đã giữ lại để so, lấy số đứng giữa. Trả về -1 nếu không có điểm chung.
+// Các điểm trôi bao nhiêu so với hình cu đã giữ lại, lấy số đứng giữa.
+// Không có điểm chung thì trả về INFINITY (vô cực), coi như trôi rất xa.
 // Số hiệu phải xếp tăng dần, nên đi song song hai danh sách là tìm được điểm chung.
-static double troi_giua(int n, const int* so, const double diem[][2]) {
+static double troi_giua(const HinhGiu* cu, int n, const int* so, const double diem[][2]) {
     double d[TOI_DA];
     int co = 0;
-    for (int i = 0, j = 0; i < n && j < m.truoc_n;) {
-        if (so[i] < m.truoc_so[j]) i++;
-        else if (so[i] > m.truoc_so[j]) j++;
+    for (int i = 0, j = 0; i < n && j < cu->n;) {
+        if (so[i] < cu->so[j]) i++;
+        else if (so[i] > cu->so[j]) j++;
         else {
-            d[co++] = hypot(diem[i][0] - m.truoc[j][0], diem[i][1] - m.truoc[j][1]);   // hypot: cạnh huyền
+            d[co++] = hypot(diem[i][0] - cu->diem[j][0], diem[i][1] - cu->diem[j][1]);   // hypot: cạnh huyền
             i++;
             j++;
         }
     }
-    if (co == 0) return -1;
+    if (co == 0) return INFINITY;
     qsort(d, co, sizeof(double), nho_hon);
     return (d[(co - 1) / 2] + d[co / 2]) / 2;
 }
 
-// Giữ hình này lại, các hình sau sẽ so với nó.
-static void giu_de_so(double gio, int n, const int* so, const double diem[][2]) {
-    m.truoc_gio = gio;
-    m.truoc_n = n;
-    memcpy(m.truoc_so, so, n * sizeof(int));
-    memcpy(m.truoc, diem, n * sizeof diem[0]);
+// Giữ hình này lại vào h, các hình sau sẽ so với nó.
+static void giu_de_so(HinhGiu* h, double gio, int n, const int* so, const double diem[][2]) {
+    h->gio = gio;
+    h->n = n;
+    memcpy(h->so, so, n * sizeof(int));
+    memcpy(h->diem, diem, n * sizeof diem[0]);
 }
 
 // Nhận một hình mới. imu: mọi lần đo từ đầu bài, n_imu: có bao nhiêu lần.
 // so, diem: điểm số mấy đang thấy ở đâu trên hình, số hiệu xếp tăng dần.
+// toc_banh: tốc độ bánh xe lúc chụp (m/giây, lùi thì âm). Không có thì đưa NAN (không phải số).
 // Trả về 0 nếu còn đang đứng yên lúc đầu để tìm hướng. Vị trí nằm trong m.o.
-static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so, const double diem[][2]) {
+int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so, const double diem[][2], double toc_banh) {
     int j = m.i < 1 ? 1 : m.i;
     while (j < n_imu - 1 && imu[j].gio < gio) j++;       // lần đo đầu tiên không sớm hơn hình
     if (gio - imu[j - 1].gio < imu[j].gio - gio) j--;    // lần đo ngay trước đó gần hơn thì lấy nó
-    double troi = troi_giua(n, so, diem);
 
     if (!m.da_chay) {
-        giu_de_so(gio, n, so, diem);
+        giu_de_so(&m.dung, gio, n, so, diem);
+        m.gio_banh = gio;
         m.da_chay = gio - imu[0].gio >= GIAY_DUNG_YEN * 1e9;
         if (m.da_chay) {
             bat_dau(imu, j + 1);
@@ -660,11 +699,14 @@ static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so
     }
     doan(imu + m.i, j + 1 - m.i);
     m.i = j;
+    // Lệch nhau quá lâu thì phải tin bánh xe, không thì lỡ bộ lọc sai là từ đó bỏ hết mọi số đo đúng.
+    // isfinite: là số bình thường. Không có số đo thì C bỏ qua vế sau dấu ||, không gọi hàm sửa.
+    if (!isfinite(toc_banh) || sua_banh_xe(toc_banh, gio - m.gio_banh > CHO_TIN_BANH_XE * 1e9)) m.gio_banh = gio;
     m.so_dung = 0;
-    int gan_dung_yen = troi >= 0 && troi < TROI_DUNG_YEN;
+    int gan_dung_yen = troi_giua(&m.dung, n, so, diem) < TROI_DUNG_YEN;
     // Mới trôi một chút: hình này không cho biết gì thêm, mà cũng chưa chắc là đứng yên.
-    if (gan_dung_yen && gio - m.truoc_gio < CHO_DUNG_YEN * 1e9) return 1;
-    giu_de_so(gio, n, so, diem);                         // từ giờ so với hình này
+    if (gan_dung_yen && gio - m.dung.gio < CHO_DUNG_YEN * 1e9) return 1;
+    giu_de_so(&m.dung, gio, n, so, diem);                // từ giờ so với hình này
     if (gan_dung_yen) {                                  // đứng yên thì vận tốc phải bằng 0
         double H[3][6] = {{0}}, c[3][3], lech[3];
         cheo(m.toc, c);
@@ -676,8 +718,14 @@ static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so
             lech[i] = -m.toc[i];
         }
         sua(&H[0][0], 3, 6, 6, 0, lech, NHIEU_DUNG);
+        m.gio_banh = gio;       // camera thấy đứng yên mà bánh vẫn quay thì đúng là bánh trượt: đếm lại từ đầu
         return 1;
     }
+
+    // Chạy chậm mà nhớ hết thì 11 hình gần như chụp cùng một chỗ, không đo được xa gần. Nên chưa trôi đủ xa
+    // thì bỏ qua hình này. Điểm mất dấu ở hình bị bỏ qua thì lần nhớ tới mới lấy ra dùng.
+    if (gio - m.moc.gio < CHO_MOI_NHO * 1e9 && troi_giua(&m.moc, n, so, diem) < TROI_MOI_NHO) return 1;
+    giu_de_so(&m.moc, gio, n, so, diem);                 // &m.moc: địa chỉ của m.moc, để hàm ghi vào đó
 
     nho_vi_tri();
     int nay = m.so_cu - 1, day = m.so_cu == CUA_SO;      // nay: hình này đứng thứ mấy trong cửa sổ
@@ -722,6 +770,7 @@ static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so
         if (!xong[k]) m.vet[con++] = m.vet[k];            // chưa xong thì giữ lại, dồn lên đầu sổ
     m.so_vet = con;
     if (m.so_dung > 0) sua(&G[0][0], 6 * m.so_cu, 6 * m.so_cu, RONG_H, GOC, g_lech, NHIEU_DIEM);
+    if (da_xet && m.so_dung * 2 >= da_xet) m.gio_banh = gio;     // từ nửa số điểm trở lên hợp với bộ lọc: bộ lọc còn đúng
     if (day) {
         quen_vi_tri_cu();
         for (int k = 0; k < m.so_vet; k++)                // cửa sổ dồn lên một chỗ nên số thứ tự giảm 1
@@ -731,7 +780,13 @@ static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so
 }
 
 
+// Vị trí bây giờ, cho file khác xem. const: chỉ được xem, không được sửa.
+const ViTri* dang_dung(void) { return &m.o; }
+
+
 // ----- Từ đây trở xuống chỉ để kiểm tra và đo giờ -----
+
+#ifndef GOP   // ghép vào c/tu_di.c (gcc có -DGOP) thì bỏ phần kiểm tra này, vì một chương trình chỉ được có một main
 
 // Đọc cả file số thực vào bộ nhớ. n: ghi lại có bao nhiêu số.
 static double* doc_so(const char* thu_muc, const char* bai, const char* loai, long* n) {
@@ -739,7 +794,7 @@ static double* doc_so(const char* thu_muc, const char* bai, const char* loai, lo
     snprintf(ten, sizeof ten, "%s/ghep-%s.%s.bin", thu_muc, bai, loai);
     FILE* f = fopen(ten, "rb");
     if (f == NULL) {
-        printf("Thieu file: %s\nChay python/do_ghep.py %s truoc.\n", ten, bai);
+        printf("Thieu file: %s\nChay python/do_ghep.py %s truoc (bai banh_xe thi chay python/do_banh_xe.py).\n", ten, bai);
         exit(1);
     }
     fseek(f, 0, SEEK_END);                                // nhảy tới cuối file để biết file dài bao nhiêu
@@ -785,7 +840,8 @@ static int thu_loc(const char* thu_muc, const char* bai) {
         so_bai++;
         so_cap += n;
     }
-    printf("Loc diem sai: %d cap hinh, %d diem, %d diem khac Python, %.2f ms moi hinh\n", so_bai, so_cap, lech, ms / so_bai);
+    if (so_bai == 0) printf("Loc diem sai: bai nay khong co du lieu de thu\n");      // bài giả lập
+    else printf("Loc diem sai: %d cap hinh, %d diem, %d diem khac Python, %.2f ms moi hinh\n", so_bai, so_cap, lech, ms / so_bai);
     return lech == 0;
 }
 
@@ -794,9 +850,11 @@ int main(int argc, char** argv) {
     const char* thu_muc = argc > 2 ? argv[2] : "data/mau";
     int dat = thu_loc(thu_muc, bai);
 
-    long n_imu, n_hinh, n_ra;
+    long n_imu, n_hinh, n_ra, n_banh = 0;
     const Imu* imu = (const Imu*)doc_so(thu_muc, bai, "imu", &n_imu);      // 7 số liền nhau đúng bằng một Imu
     const double *h = doc_so(thu_muc, bai, "hinh", &n_hinh), *ra = doc_so(thu_muc, bai, "ra", &n_ra);
+    // Chỉ bài giả lập mới có encoder. strcmp: so hai chữ, giống nhau thì ra 0.
+    const double* banh = strcmp(bai, "banh_xe") == 0 ? doc_so(thu_muc, bai, "banh", &n_banh) : NULL;
     double lech_cho = 0, lech_goc = 0, ms_tong = 0, ms_nhat = 0;
     int so_hinh = n_ra / 14, khac = 0, da_do = 0;
     static double ms[100000];
@@ -813,7 +871,7 @@ int main(int argc, char** argv) {
         }
         h += 2 + 3 * n;
         double a = bay_gio();
-        int chay = them_hinh(imu, n_imu / 7, gio, n, so, diem);
+        int chay = them_hinh(imu, n_imu / 7, gio, n, so, diem, f < n_banh ? banh[f] : NAN);
         a = bay_gio() - a;
         khac += chay != ra[0] || (chay && m.so_dung != ra[1]);
         if (!chay) continue;
@@ -837,3 +895,5 @@ int main(int argc, char** argv) {
     printf(dat ? "DAT\n" : "CHUA DAT\n");
     return dat ? 0 : 1;
 }
+
+#endif

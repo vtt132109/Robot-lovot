@@ -27,6 +27,11 @@ static int lon_hon(int a, int b) { return a > b ? a : b; }
 
 // Độ rõ của điểm nằm giữa ô 7 x 7. Trả về 0 nếu không phải góc.
 static Byte do_ro(const Byte o[7][7]) {
+    // Đoạn 9 điểm nào cũng chứa ít nhất một trong hai điểm đối diện nhau trên vòng. Cả hai gần bằng tâm thì chắc chắn
+    // không phải góc, khỏi tính tiếp. Xét 2 đôi: trên - dưới, trái - phải. Kết quả không đổi, chỉ nhanh hơn trên ARM.
+    for (int k = 0; k < 8; k += 4)
+        if (abs(o[3 + VONG_Y[k]][3 + VONG_X[k]] - o[3][3]) <= NGUONG && abs(o[3 - VONG_Y[k]][3 - VONG_X[k]] - o[3][3]) <= NGUONG)
+            return 0;
     // Chép thêm 8 số đầu vào cuối danh sách (16 + 8 = 24), để đoạn 9 điểm đi hết vòng vẫn liền nhau.
     int lech[24], nho[24], lon[24];
     for (int i = 0; i < 24; i++) {
@@ -99,6 +104,8 @@ void tim_goc(const Byte hinh[W * H], Byte ra[W * H]) {
 
 // ----- Từ đây trở xuống chỉ để kiểm tra và đo giờ, không đưa lên FPGA. -----
 
+#ifndef GOP   // ghép vào c/tu_di.c (gcc có -DGOP) thì bỏ phần kiểm tra này, vì một chương trình chỉ được có một main
+
 // Để các mảng lớn ở ngoài hàm, vì để trong hàm có thể tràn bộ nhớ tạm (stack).
 static Byte hinh[W * H], ra[W * H], ra_python[W * H];
 
@@ -122,3 +129,5 @@ int main(void) {
     printf(dat ? "DAT: giong het Python\n" : "CHUA DAT\n");
     return dat ? 0 : 1;   // trả về 0 nghĩa là chương trình chạy tốt
 }
+
+#endif

@@ -24,7 +24,7 @@ from torch import nn
 from torch.nn.utils.fusion import fuse_conv_bn_eval
 from torch.utils.data import DataLoader
 
-from mang_mat import KhoiNoTat, MobileFaceNet
+from mang_mat import KhoiNoTat, dung_mang
 from tim_mat import THU_MUC_DU_AN
 from train_mat import BoAnh, cham_diem
 
@@ -123,10 +123,9 @@ def trung_binh_kenh(mang, lop, anh):
 def main():
     if len(sys.argv) != 2:
         sys.exit("Cách dùng: python thu_int8.py <đường dẫn tới diem-luu.pt>")
-    mang = MobileFaceNet()
-    mang.load_state_dict(torch.load(sys.argv[1], map_location="cpu", weights_only=True)["mang"])
+    mang = dung_mang(torch.load(sys.argv[1], map_location="cpu", weights_only=True)["mang"])
     may = "cuda" if torch.cuda.is_available() else "cpu"    # có card đồ hoạ thì dùng cho nhanh
-    mang = mang.to(may).eval()
+    mang = mang.to(may)
 
     bo_kiem_tra = list(DataLoader(BoAnh(THU_MUC_ANH / "kiem-tra", lat_anh=False), batch_size=64))
     bo_chinh = BoAnh(THU_MUC_ANH / "train", lat_anh=False)

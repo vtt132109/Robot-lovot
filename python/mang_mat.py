@@ -51,22 +51,28 @@ class KhoiNoTat(nn.Module):
 
 
 class MobileFaceNet(nn.Module):
-    """Đầu vào: nhiều ảnh mặt 3 x 112 x 112. Đầu ra: mỗi ảnh một dãy 128 số."""
+    """Đầu vào: nhiều ảnh mặt 3 x 112 x 112. Đầu ra: mỗi ảnh một dãy 128 số.
 
-    def __init__(self):
+    rong: nhân số kênh ở thân mạng lên mấy lần. 1.0 là đúng bài báo; 1.5 thì nhìn được nhiều
+    đặc điểm hơn, đổi lại nặng hơn khoảng 2 lần. Các lớp cuối giữ nguyên 512 kênh, vì lớp 7 x 7
+    chỉ vừa DPU B4096 tới 640 kênh.
+    """
+
+    def __init__(self, rong=1.0):
         super().__init__()
-        cac_khoi = [lop_conv(3, 64, 3, 2, 1), lop_conv(64, 64, 3, 1, 1, nhom=64)]
+        a, b = int(64 * rong), int(128 * rong)     # số kênh ở nửa đầu và nửa sau của thân mạng
+        cac_khoi = [lop_conv(3, a, 3, 2, 1), lop_conv(a, a, 3, 1, 1, nhom=a)]
 
         # Mỗi dòng: nở mấy lần, số kênh ra, lặp mấy khối, bước của khối đầu tiên.
-        vao = 64
-        for no, ra, lap, buoc in [(2, 64, 5, 2), (4, 128, 1, 2), (2, 128, 6, 1),
-                                  (4, 128, 1, 2), (2, 128, 2, 1)]:
+        vao = a
+        for no, ra, lap, buoc in [(2, a, 5, 2), (4, b, 1, 2), (2, b, 6, 1),
+                                  (4, b, 1, 2), (2, b, 2, 1)]:
             for i in range(lap):
                 cac_khoi.append(KhoiNoTat(vao, ra, buoc if i == 0 else 1, no))
                 vao = ra
 
         cac_khoi += [
-            lop_conv(128, 512, 1),
+            lop_conv(b, 512, 1),
             # Lúc này ảnh chỉ còn 7 x 7. Lớp này gộp cả 49 ô thành 1, mỗi ô một mức quan trọng
             # riêng, vì giữa mặt đáng xem hơn góc ảnh.
             lop_conv(512, 512, 7, nhom=512, kich_hoat=False),
@@ -77,6 +83,14 @@ class MobileFaceNet(nn.Module):
 
     def forward(self, x):
         return self.chuoi(x)
+
+
+def dung_mang(cac_so):
+    """Dựng lại mạng từ các con số đã lưu (phần "mang" trong diem-luu.pt), tự biết mạng rộng mấy lần."""
+    # Lớp đầu tiên của mạng thường có 64 kênh, mạng rộng 1,5 lần có 96 kênh. shape[0] là số kênh.
+    mang = MobileFaceNet(cac_so["chuoi.0.0.weight"].shape[0] / 64)
+    mang.load_state_dict(cac_so)
+    return mang.eval()     # chế độ dùng thật, không phải chế độ học
 
 
 class ArcFace(nn.Module):
@@ -94,6 +108,21 @@ class ArcFace(nn.Module):
         # Bài báo phóng to 64 lần. Trên VFace10K, 64 làm mạng bị "sập" (mặt ai cũng ra gần cùng một dãy số),
         # 32 thì train đủ 40 vòng không sao.
         self.goc_phat, self.phong_to = goc_phat, phong_to
+
+    @torch.no_grad()               # đặt thẳng giá trị mới, không phải bước học
+    def keo_ve_thay(self, day_so, thay, nguoi):
+        """Học theo thầy: dời mũi tên đại diện về phía dãy số của một mạng giỏi hơn (thầy).
+
+        Cách AdaDistill, công thức 6 và 8: https://arxiv.org/abs/2407.01332
+        Lúc đầu mạng còn kém thì giu gần 0: mũi tên là dãy số của thầy cho chính ảnh đó, dễ học theo.
+        Về sau giu gần 1: mũi tên là trung bình dãy số của thầy trên mọi ảnh của người đó.
+        """
+        thay, cu = F.normalize(thay), F.normalize(self.dai_dien[nguoi])   # mũi tên cũ của từng ảnh trong lô
+        giong_thay = (F.normalize(day_so) * thay).sum(1)     # trò giống thầy bao nhiêu (cos)
+        # clamp(0, 1): dưới 0 thành 0, trên 1 thành 1. [:, None] đổi dãy n số thành bảng n x 1 để nhân theo hàng.
+        giu = (giong_thay * (cu * thay).sum(1)).clamp(0, 1)[:, None]
+        # Một người có 2 ảnh trong cùng lô thì chỉ một ảnh được tính, lô sau sẽ bù.
+        self.dai_dien[nguoi] = giu * cu + (1 - giu) * thay
 
     def forward(self, day_so, nguoi):
         # normalize đưa mọi mũi tên về độ dài 1. Nhân hai bảng ra cos của góc giữa chúng.

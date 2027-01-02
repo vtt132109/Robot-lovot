@@ -5,7 +5,7 @@
 # Encoder là bộ đếm vòng quay của bánh xe, cho biết ngay đang chạy nhanh cỡ nào.
 #
 # Chưa có robot nên file này tự bịa ra dữ liệu: một căn phòng, một đường đi, rồi tính xem IMU, camera và
-# encoder sẽ đo được gì. Vì tự bịa nên biết chắc đáp án. Bộ lọc lấy nguyên từ ghep.py, không sửa gì.
+# encoder sẽ đo được gì. Vì tự bịa nên biết chắc đáp án. Bộ lọc lấy nguyên từ ghep.py, kể cả phần sửa theo encoder.
 #
 # Chạy, mất khoảng 1 đến 2 phút:  .venv\Scripts\python.exe python\gia_lap_banh_xe.py
 
@@ -17,7 +17,7 @@ os.environ["OPENBLAS_NUM_THREADS"] = "1"   # mỗi lần thử chỉ dùng 1 lu�
 import cv2
 import numpy as np
 
-from ghep import CHO_CAM, NHIEU_IMU, TOC, XOAY_CAM, GhepCameraImu, khop_dap_an, sai_so
+from ghep import CHO_CAM, GIAY_DUNG_YEN, HUONG, IMU_SANG_THAN, NHIEU_IMU, TOC, XOAY_CAM, BoLoc, GhepCameraImu, khop_dap_an, sai_so
 from loai_sai import DO_MEO, MAY_ANH                    # ống kính của EuRoC
 from vi_tri_imu import TRONG_LUC, xoay_them
 
@@ -26,14 +26,8 @@ MOI_HINH = 10             # cứ 10 lần đo IMU thì có 1 hình, tức là 20
 DUNG_DAU = 5              # đứng yên 5 giây đầu, bộ lọc cần ít nhất 4
 CAO_CAM = 0.4             # camera cao 0,4 m so với sàn
 NHIEU_ENCODER = 0.02      # mỗi lần đọc encoder lệch khoảng 2%
-TIN_BANH_XE = 0.01        # bảo bộ lọc rằng tốc độ bánh xe lệch khoảng 1 cm/giây
 SO_DIEM = 200             # theo dõi nhiều nhất 200 điểm mỗi hình, như việc 10
 SO_LAN = 3                # mỗi kiểu chạy thử 3 lần, mỗi lần nhiễu khác nhau
-
-# Thân robot: x về phía trước, y sang trái, z lên trời. Camera: x sang phải, y xuống dưới, z về phía trước.
-CAM_SANG_THAN = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]])
-# Giữ nguyên cách gắn camera với IMU của EuRoC, rồi xoay cả cụm cho camera nhìn ngang.
-IMU_SANG_THAN = CAM_SANG_THAN @ XOAY_CAM.T       # .T của bảng xoay là xoay ngược lại
 
 # Mỗi kiểu chạy: chỗ bắt đầu (x, y), rồi các đoạn (mấy giây, tốc độ m/giây, tốc độ quay radian/giây).
 DUONG_DI = {
@@ -102,38 +96,30 @@ def chup(phong, huong, vi_tri, lech):
     return thay[trong][:SO_DIEM], diem[trong][:SO_DIEM]
 
 
-def toc_than(huong, van_toc):
-    """Đổi vận tốc từ căn phòng sang thân xe: về phía trước, sang trái, lên trên."""
-    return IMU_SANG_THAN @ huong.T @ van_toc
-
-
-def sua_banh_xe(loc, toc):
-    """Sửa bộ lọc theo encoder: tốc độ về phía trước là toc, còn sang ngang và lên xuống thì bằng 0.
-
-    Trong BoLoc, hướng sai một góc thì vận tốc cũng xoay theo đúng góc đó, nên nhìn từ thân xe không thấy
-    gì khác. Vì vậy cột HUONG của H bằng 0, chỉ cột TOC khác 0. Hàm kiem_tra_H thử lại bằng số.
-    """
-    H = np.zeros((3, len(loc.P)))
-    H[:, TOC] = IMU_SANG_THAN @ loc.huong.T
-    loc.sua(np.array([toc, 0, 0]) - toc_than(loc.huong, loc.van_toc), H, TIN_BANH_XE)
-
-
 def kiem_tra_H():
-    """Cho hướng và vận tốc sai đi một chút, đúng theo cách BoLoc.sua sửa, xem toc_than đổi có như H nói không."""
+    """Cho hướng và vận tốc sai đi một chút, đúng theo cách BoLoc.sua sửa, xem lech đổi có như bảng H nói không."""
+    def hoi(huong, van_toc):
+        """Hỏi BoLoc.sua_banh_xe xem với hướng và vận tốc này thì lech và H là bao nhiêu, nhưng chưa sửa gì."""
+        loc, ghi = BoLoc(np.zeros((1, 3)), TRONG_LUC[None]), []
+        loc.huong, loc.van_toc = huong, van_toc
+        loc.sua = lambda lech, H, nhieu: ghi.extend([lech, H])   # thay hàm sửa bằng hàm chỉ chép lại
+        loc.sua_banh_xe(0.3, True)
+        return ghi
+
     huong, van_toc, nho = xoay_them(np.array([0.3, -1.1, 0.7])), np.array([0.2, -0.3, 0.1]), 1e-6
+    lech, H = hoi(huong, van_toc)
     for d in np.eye(3) * nho:                         # lần lượt sai theo x, y, z
         R = xoay_them(d)
-        doi_huong = toc_than(R @ huong, R @ van_toc) - toc_than(huong, van_toc)
-        doi_toc = toc_than(huong, van_toc + d) - toc_than(huong, van_toc)
-        assert np.abs(doi_huong).max() < 1e-12        # assert: sai thì dừng chương trình và báo lỗi
-        assert np.allclose(doi_toc, IMU_SANG_THAN @ huong.T @ d, atol=1e-12)
+        # assert: sai thì dừng chương trình và báo lỗi. Dấu trừ: đoán tăng bao nhiêu thì lech giảm bấy nhiêu.
+        assert np.allclose(hoi(R @ huong, R @ van_toc)[0] - lech, -H[:, HUONG] @ d, atol=1e-12)
+        assert np.allclose(hoi(huong, van_toc + d)[0] - lech, -H[:, TOC] @ d, atol=1e-12)
 
 
-def chay(kieu, hat_giong, encoder, nhieu=1, truot=False, troi=False):
+def chay(kieu, hat_giong, encoder, nhieu=1, truot=0, troi=False):
     """Một lần thử. Trả về: sai số vị trí (cm) và quãng đường tính ra dài hơn thật bao nhiêu phần trăm.
 
     encoder: 0 là không có, 1 là có, 1.05 là có nhưng luôn báo dư 5%. nhieu: 0 là mọi thứ đo đúng tuyệt đối.
-    truot: bánh xe trượt 1 giây. troi: lỗi dò điểm lệch dần qua từng hình, thay vì mỗi hình lệch một kiểu.
+    truot: bánh xe trượt mấy giây. troi: lỗi dò điểm lệch dần qua từng hình, thay vì mỗi hình lệch một kiểu.
     """
     ngau_nhien = np.random.default_rng(hat_giong)     # cùng hạt giống thì ra cùng dãy số ngẫu nhiên
     phong = tao_phong(ngau_nhien)
@@ -150,13 +136,13 @@ def chay(kieu, hat_giong, encoder, nhieu=1, truot=False, troi=False):
             lech = 0.99 * lech + 0.14 * moi if troi else moi      # hai cách đều lệch khoảng 1 điểm ảnh
         huong = xoay_them(np.array([0, 0, goc[i]])) @ IMU_SANG_THAN
         so_hieu, diem = chup(phong, huong, vi_tri[i], lech)
-        if not may.them_hinh(gio[i], so_hieu.tolist(), diem):
-            continue                                  # còn đang đứng yên lúc đầu
-        if encoder:
+        do = np.nan                                   # không có encoder
+        if encoder and i * BUOC >= GIAY_DUNG_YEN:     # lúc đầu bộ lọc chưa chạy nên chưa cần đo
             do = toc[i] * encoder * (1 + NHIEU_ENCODER * nhieu * ngau_nhien.normal())
-            if truot and 10 <= i * BUOC < 11:         # bánh trượt: quay nhanh gấp đôi xe chạy
-                do *= 2
-            sua_banh_xe(may.loc, do)
+            if 10 <= i * BUOC < 10 + truot:           # bánh trượt: quay dư 0,3 m/giây, tức là nhanh gấp đôi xe chạy
+                do += 0.3
+        if not may.them_hinh(gio[i], so_hieu.tolist(), diem, do):
+            continue                                  # còn đang đứng yên lúc đầu
         if i * BUOC >= DUNG_DAU:                      # chỉ chấm từ lúc xe bắt đầu chạy
             tinh.append(may.loc.vi_tri)
             that.append(vi_tri[i])
@@ -171,9 +157,9 @@ def main():
     ba_kieu = ["thang deu", "vong tron deu", "di, dung, quay"]
     # Mỗi dòng của bảng: tên, rồi những gì đưa cho hàm chay (trừ hạt giống).
     cac_dong = [(f"{k}, {ten}", k, e) for k in ba_kieu for e, ten in ((0, "khong encoder"), (1, "co encoder"))]
-    cac_dong += [(f"{k}, khong encoder, loi do diem troi dan", k, 0, 1, False, True) for k in ba_kieu]
+    cac_dong += [(f"{k}, khong encoder, loi do diem troi dan", k, 0, 1, 0, True) for k in ba_kieu]
     cac_dong += [("di, dung, quay, encoder bao du 5%", ba_kieu[2], 1.05),
-                 ("di, dung, quay, banh truot 1 giay", ba_kieu[2], 1, 1, True)]
+                 ("di, dung, quay, banh truot 1 giay", ba_kieu[2], 1, 1, 1)]
     cac_viec = [(kieu, s, *con_lai) for _, kieu, *con_lai in cac_dong for s in range(SO_LAN)]
     with Pool(3) as nhom:                             # 3 chương trình con chạy cùng lúc
         # Không nhiễu mà đường đi dễ thì bộ lọc phải gần như đúng hẳn. Không thì bộ giả lập viết sai.
