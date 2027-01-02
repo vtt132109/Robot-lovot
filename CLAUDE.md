@@ -192,6 +192,8 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
     | Tự train | 0,42 | 135/144 | 0 | 4/300 |
 
     Ngưỡng 0,42 chọn trên chính 300 người lạ này nên số có phần đẹp hơn thật. Ngưỡng dùng thật chưa chốt. `nhan_dien.py` và `tu_nho.py` vẫn dùng SFace.
+  - **Lệnh so các mạng (02/01/2027):** `python/thu_mang.py <file .onnx>`, gọi tên 5 người công khai và 300 người lạ, luôn có SFace. Nhóm người lạ A để chọn ngưỡng, nhóm B để chấm.
+  - **Biến đổi ảnh khi train:** `train_mat.py --bien-doi`, mặc định tắt. Chưa biết có tăng điểm không.
   - **Thử 8 bit (`python/thu_int8.py`, 02/01/2027):** giả lập cách làm tròn của DPU trên mạng 40 vòng, chưa chạy DPU thật.
 
     | Dạng của mạng | Nhận đúng (cho nhầm 1%) |

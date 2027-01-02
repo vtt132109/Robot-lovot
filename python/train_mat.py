@@ -17,6 +17,7 @@ import argparse          # đọc các lựa chọn gõ sau tên file, ví dụ 
 import csv
 import json
 import os
+import random
 import sys
 import time
 from pathlib import Path
@@ -38,11 +39,44 @@ def chuan_hoa(anh):
     return ((anh.astype(np.float32) - 127.5) / 128).transpose(2, 0, 1)
 
 
+def bien_doi(anh):
+    """Làm ảnh xấu đi một cách ngẫu nhiên, để mạng quen với ảnh ngoài đời: lệch, mờ, tối, bị che.
+
+    Mỗi kiểu chỉ xảy ra với 1/5 số ảnh, nên khoảng 2/5 số ảnh vẫn giữ nguyên.
+    Đầu vào và đầu ra: ảnh 112 x 112 x 3, số từ 0 tới 255.
+    """
+    c = anh.shape[0]                                  # cạnh ảnh, 112
+    # 1. Cắt lệch: phóng to hoặc thu nhỏ tối đa 15%, rồi dời tối đa 8 điểm ảnh mỗi chiều.
+    if random.random() < 0.2:                         # random.random(): số ngẫu nhiên từ 0 tới 1
+        to = random.uniform(0.85, 1.15)
+        giua = (1 - to) * c / 2                       # dời thêm chừng này thì tâm ảnh đứng yên
+        bang = np.float32([[to, 0, giua + random.uniform(-8, 8)],
+                           [0, to, giua + random.uniform(-8, 8)]])
+        anh = cv2.warpAffine(anh, bang, (c, c), borderMode=cv2.BORDER_REPLICATE)   # mép trống thì kéo dài màu mép
+    # 2. Giả làm mặt ở xa: thu nhỏ còn 20 tới 80 điểm ảnh rồi phóng to lại, nên bị mờ.
+    if random.random() < 0.2:
+        nho = random.randint(20, 80)
+        anh = cv2.resize(cv2.resize(anh, (nho, nho), interpolation=cv2.INTER_AREA), (c, c))
+    # 3. Đổi ánh sáng: nhân để đổi độ tương phản, cộng để sáng lên hoặc tối đi. Thỉnh thoảng thành ảnh xám.
+    if random.random() < 0.2:
+        # addWeighted: ảnh x số thứ nhất + ảnh x 0 + số cuối. Kết quả dưới 0 thành 0, trên 255 thành 255.
+        anh = cv2.addWeighted(anh, random.uniform(0.6, 1.4), anh, 0, random.uniform(-30, 30))
+        if random.random() < 0.3:                     # camera của robot có thể là loại đen trắng
+            anh = cv2.cvtColor(cv2.cvtColor(anh, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    # 4. Che một ô, như tay hay khẩu trang che mặt.
+    if random.random() < 0.2:
+        cao, rong = random.randint(15, 45), random.randint(15, 45)
+        y, x = random.randint(0, c - cao), random.randint(0, c - rong)
+        anh = anh.copy()                              # chép ra, để không sửa vào ảnh gốc
+        anh[y:y + cao, x:x + rong] = random.randint(0, 255)
+    return anh
+
+
 class BoAnh(Dataset):
     """Danh sách ảnh trong một thư mục. PyTorch sẽ tự hỏi lấy từng ảnh một."""
 
-    def __init__(self, thu_muc, lat_anh):
-        self.lat_anh = lat_anh
+    def __init__(self, thu_muc, lat_anh, bien_doi=False):
+        self.lat_anh, self.bien_doi = lat_anh, bien_doi
         self.cac_anh = []      # mỗi phần tử: (đường dẫn ảnh, số thứ tự của người)
         cac_nguoi = sorted(d for d in Path(thu_muc).iterdir() if d.is_dir())
         for so, nguoi in enumerate(cac_nguoi):
@@ -61,6 +95,8 @@ class BoAnh(Dataset):
         # Lúc train thì nửa số lần lật trái phải, như soi gương, để mạng thấy nhiều kiểu hơn.
         if self.lat_anh and torch.rand(1).item() < 0.5:
             anh = anh[:, ::-1]
+        if self.bien_doi:
+            anh = bien_doi(np.ascontiguousarray(anh))   # OpenCV cần các điểm ảnh nằm liền nhau
         return torch.from_numpy(chuan_hoa(anh)), nguoi
 
 
@@ -109,6 +145,7 @@ def doc_lua_chon():
     p.add_argument("--tho", type=int, default=4, help="số tiến trình đọc ảnh")
     p.add_argument("--dung-sau", type=int, default=0, help="dừng sớm sau vòng này để thử, 0 là không dừng")
     p.add_argument("--chan", type=float, default=float("inf"), help="chặn mỗi bước sửa không quá mức này")
+    p.add_argument("--bien-doi", action="store_true", help="cắt lệch, làm mờ, đổi sáng, che bớt ảnh train")
     p.add_argument("--tiep-tuc", action="store_true", help="train tiếp từ lần trước")
     return p.parse_args()
 
@@ -134,7 +171,7 @@ def main():
     if chon.tiep_tuc and not file_luu.exists():
         sys.exit(f"Không có gì để train tiếp trong {ra}")
 
-    bo_train, bo_cham = BoAnh(chon.train, lat_anh=True), BoAnh(chon.kiem_tra, lat_anh=False)
+    bo_train, bo_cham = BoAnh(chon.train, lat_anh=True, bien_doi=chon.bien_doi), BoAnh(chon.kiem_tra, lat_anh=False)
     if len(bo_train) < chon.lo:
         sys.exit(f"Chỉ có {len(bo_train)} ảnh, ít hơn một lô {chon.lo} ảnh")
     print(f"Máy: {may} | train {len(bo_train)} ảnh, {bo_train.so_nguoi} người"
@@ -163,6 +200,8 @@ def main():
         # Khác số vòng, số người hay cỡ lô thì lịch sửa mạng bị sai, nên dừng luôn.
         if da_luu["kieu"] != [chon.vong, chon.lo, bo_train.so_nguoi, len(bo_train)]:
             sys.exit("Số vòng, cỡ lô hoặc bộ ảnh khác lần trước, không train tiếp được")
+        if da_luu.get("bien_doi", False) != chon.bien_doi:    # file cũ chưa ghi mục này, coi như không biến đổi
+            sys.exit("Lần trước và lần này khác nhau ở --bien-doi, không train tiếp được")
         for ten, phan in cac_phan.items():
             phan.load_state_dict(da_luu[ten])
         vong_dau = da_luu["vong"] + 1
@@ -202,7 +241,7 @@ def main():
                 round(time.time() - bat_dau, 1), round(khac, 4)]
         with open(ra / "nhat-ky.csv", "a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(dong)
-        luu_an_toan({"vong": vong, "kieu": [chon.vong, chon.lo, bo_train.so_nguoi, len(bo_train)],
+        luu_an_toan({"vong": vong, "bien_doi": chon.bien_doi, "kieu": [chon.vong, chon.lo, bo_train.so_nguoi, len(bo_train)],
                      **{ten: phan.state_dict() for ten, phan in cac_phan.items()}}, file_luu)
         print(f"Vòng {vong}/{chon.vong}: loss {dong[1]:.2f}, nhận đúng {diem:.1%}, "
               f"khác người giống nhau {khac:.2f}, {dong[3]} giây", flush=True)

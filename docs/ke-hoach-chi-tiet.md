@@ -167,6 +167,7 @@ Cần: chụp cả hình cùng lúc (global shutter), cắm USB, ít nhất 1280
 | ICM-20948 | 380.000 đ (IC Đây Rồi) | 0,015 | 230 | Chip có FSYNC, chưa kiểm tra module |
 | BMI088 | 393.823 đ (Shopee) | 0,014 | 175 đến 230, hai tài liệu của hãng ghi khác nhau | Chưa thấy tài liệu nói rõ. Chịu rung tốt |
 
+- Thầy hỏi loại 9 trục (02/01/2027): trong bảng chỉ ICM-20948 có, thêm 3 trục la bàn. OpenVINS, VINS-Mono, S-MSCKF, ORB-SLAM3 và Basalt đều chỉ nhận con quay và gia tốc (6 trục). Trong nhà từ trường bị lệch. Vẫn đề xuất ICM-42688-P, chờ thầy chọn.
 - FSYNC ghi lại khoảng thời gian từ lúc xung lên tới lần đo gần nhất (datasheet ICM-42688-P, mục 14.19). Nối một xung vào cả camera lẫn chân này thì khớp được giờ.
 - Chip rời trên mạng giá 190.000 đến 760.000 đ, có chỗ đắt hơn cả module, nên module rẻ có thể dùng chip không chuẩn. Nhận hàng thì đọc thanh ghi WHO_AM_I (địa chỉ 0x75), phải ra 0x47, rồi đo nhiễu lúc đứng yên.
 - Cần loại có đủ chân CS, SCK, SDI, SDO (SPI), INT và FSY. Dùng điện 3,3 V.

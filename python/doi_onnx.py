@@ -5,7 +5,7 @@
 #
 # Cài thêm một lần: .venv\Scripts\python.exe -m pip install onnx
 # Chạy:  .venv\Scripts\python.exe python\doi_onnx.py data\train\vface10k-40\diem-luu.pt
-# Kết quả nằm ở models/mat_tu_train.onnx. Muốn robot dùng mạng này: sửa FILE_SFACE trong so_mat.py,
+# Kết quả nằm ở models/mat_tu_train.onnx. Gõ thêm tên khác ở cuối lệnh, như mat_moi.onnx, để không ghi đè. Muốn robot dùng mạng này: sửa FILE_SFACE trong so_mat.py,
 # rồi PHẢI đăng ký lại mọi người, vì dãy số của hai mạng khác hẳn nhau, không so với nhau được.
 
 import sys
@@ -50,19 +50,20 @@ def doi_sang_onnx(file_pt, file_onnx):
 
 
 def main():
-    if len(sys.argv) != 2:
-        sys.exit("Cách dùng: python doi_onnx.py <đường dẫn tới diem-luu.pt>")
-    mang = doi_sang_onnx(sys.argv[1], FILE_RA)
+    if len(sys.argv) not in (2, 3):
+        sys.exit("Cách dùng: python doi_onnx.py <đường dẫn tới diem-luu.pt> [tên file .onnx]")
+    file_ra = FILE_RA.with_name(sys.argv[2]) if len(sys.argv) == 3 else FILE_RA   # đổi tên, vẫn nằm trong models/
+    mang = doi_sang_onnx(sys.argv[1], file_ra)
 
     # Kiểm tra: cùng một ảnh, OpenCV và PyTorch phải ra cùng một dãy số.
     anh = np.random.default_rng(0).integers(0, 256, (112, 112, 3), dtype=np.uint8)
-    bang_opencv = cv2.FaceRecognizerSF.create(str(FILE_RA), "").feature(anh)[0]
+    bang_opencv = cv2.FaceRecognizerSF.create(str(file_ra), "").feature(anh)[0]
     with torch.no_grad():   # chỉ tính, không học
         bang_pytorch = mang(torch.from_numpy(chuan_hoa(anh))[None])[0].numpy()
     lech = np.abs(bang_opencv - bang_pytorch).max() / np.abs(bang_pytorch).max()
     if lech > 0.001:
         sys.exit(f"Đổi bị SAI: OpenCV và PyTorch lệch nhau {lech:.2%}")
-    print(f"Đã ghi {FILE_RA.name}, {FILE_RA.stat().st_size / 1e6:.1f} MB. Lệch lớn nhất {lech:.5%}")
+    print(f"Đã ghi {file_ra.name}, {file_ra.stat().st_size / 1e6:.1f} MB. Lệch lớn nhất {lech:.5%}")
 
 
 if __name__ == "__main__":
