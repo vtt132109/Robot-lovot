@@ -23,6 +23,7 @@
 #define TOI_DA 200          // một hình nhiều nhất 200 điểm
 #define CUA_SO 11           // nhớ vị trí của 11 hình gần nhất
 #define IT_HINH_NHAT 4      // điểm phải thấy ở ít nhất 4 hình thì mới dùng
+#define DIEM_MOI_HINH 12    // mỗi hình xét nhiều nhất 12 điểm đã theo dõi xong, để ARM kịp giờ
 #define GOC 15              // 15 sai số đầu: hướng, vận tốc, vị trí, bias xoay, bias gia tốc
 #define RONG_H (6 * CUA_SO)          // mỗi vị trí đã nhớ có 6 sai số: 3 hướng, 3 vị trí
 #define RONG_P (GOC + RONG_H)        // 81
@@ -36,7 +37,8 @@ enum { HUONG = 0, TOC = 3, VT = 6, B_XOAY = 9, B_GIA = 12 };
 #define NHIEU_DIEM (1.0 / TIEU_CU)
 #define NHIEU_DUNG 0.02
 #define GIAY_DUNG_YEN 4
-#define TROI_DUNG_YEN 0.3
+#define TROI_DUNG_YEN 0.3       // điểm trôi dưới 0,3 điểm ảnh thì coi như camera chưa nhúc nhích
+#define CHO_DUNG_YEN 0.5        // chưa nhúc nhích suốt 0,5 giây thì mới chắc là đứng yên
 #define TRONG_LUC 9.81
 #define SO_LAN_THU 100
 #define LECH_TOI_DA 2.0
@@ -64,7 +66,8 @@ static struct {
     double P[RONG_P][RONG_P];        // độ không chắc, chỉ dùng GOC + 6 * so_cu hàng đầu
     Vet vet[2 * TOI_DA];             // điểm đang thấy, cộng điểm mất dấu lúc đứng yên
     int so_vet, so_dung;
-    int truoc_n, truoc_so[TOI_DA];   // các điểm của hình trước, để biết hình có trôi không
+    double truoc_gio;                // hình đem ra so xem có trôi không: chụp lúc nào,
+    int truoc_n, truoc_so[TOI_DA];   // có những điểm nào, ở đâu
     double truoc[TOI_DA][2];
 } m;
 
@@ -610,7 +613,7 @@ static int nho_hon(const void* a, const void* b) {
     return (x > y) - (x < y);
 }
 
-// Các điểm trôi bao nhiêu so với hình trước, lấy số đứng giữa. Trả về -1 nếu không có điểm chung.
+// Các điểm trôi bao nhiêu so với hình đã giữ lại để so, lấy số đứng giữa. Trả về -1 nếu không có điểm chung.
 // Số hiệu phải xếp tăng dần, nên đi song song hai danh sách là tìm được điểm chung.
 static double troi_giua(int n, const int* so, const double diem[][2]) {
     double d[TOI_DA];
@@ -624,12 +627,17 @@ static double troi_giua(int n, const int* so, const double diem[][2]) {
             j++;
         }
     }
-    m.truoc_n = n;
-    memcpy(m.truoc_so, so, n * sizeof(int));
-    memcpy(m.truoc, diem, n * sizeof diem[0]);
     if (co == 0) return -1;
     qsort(d, co, sizeof(double), nho_hon);
     return (d[(co - 1) / 2] + d[co / 2]) / 2;
+}
+
+// Giữ hình này lại, các hình sau sẽ so với nó.
+static void giu_de_so(double gio, int n, const int* so, const double diem[][2]) {
+    m.truoc_gio = gio;
+    m.truoc_n = n;
+    memcpy(m.truoc_so, so, n * sizeof(int));
+    memcpy(m.truoc, diem, n * sizeof diem[0]);
 }
 
 // Nhận một hình mới. imu: mọi lần đo từ đầu bài, n_imu: có bao nhiêu lần.
@@ -642,6 +650,7 @@ static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so
     double troi = troi_giua(n, so, diem);
 
     if (!m.da_chay) {
+        giu_de_so(gio, n, so, diem);
         m.da_chay = gio - imu[0].gio >= GIAY_DUNG_YEN * 1e9;
         if (m.da_chay) {
             bat_dau(imu, j + 1);
@@ -652,7 +661,11 @@ static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so
     doan(imu + m.i, j + 1 - m.i);
     m.i = j;
     m.so_dung = 0;
-    if (troi >= 0 && troi < TROI_DUNG_YEN) {             // đứng yên thì vận tốc phải bằng 0
+    int gan_dung_yen = troi >= 0 && troi < TROI_DUNG_YEN;
+    // Mới trôi một chút: hình này không cho biết gì thêm, mà cũng chưa chắc là đứng yên.
+    if (gan_dung_yen && gio - m.truoc_gio < CHO_DUNG_YEN * 1e9) return 1;
+    giu_de_so(gio, n, so, diem);                         // từ giờ so với hình này
+    if (gan_dung_yen) {                                  // đứng yên thì vận tốc phải bằng 0
         double H[3][6] = {{0}}, c[3][3], lech[3];
         cheo(m.toc, c);
         for (int i = 0; i < 3; i++) {
@@ -691,18 +704,22 @@ static int them_hinh(const Imu* imu, int n_imu, double gio, int n, const int* so
         xoay_vec(m.cu[i].xoay, CHO_CAM, cam[i].cho);
         for (int k = 0; k < 3; k++) cam[i].cho[k] += m.cu[i].cho[k];
     }
-    // Dùng những điểm vừa mất dấu, và những điểm đã thấy từ hình cũ nhất trong cửa sổ.
+    // Lấy ra những điểm vừa mất dấu, và những điểm đã thấy từ hình cũ nhất trong cửa sổ.
+    static Byte xong[2 * TOI_DA];
+    for (int k = 0; k < m.so_vet; k++) xong[k] = !dang_thay[k] || (day && m.vet[k].hinh[0] == 0);
+    // Có hình mất dấu cả trăm điểm, dùng hết thì không kịp giờ. Nên xét điểm thấy ở nhiều hình trước
+    // (11 hình, rồi 10, 9...), đủ DIEM_MOI_HINH điểm thì thôi. Các điểm xong còn lại bỏ luôn.
     memset(G, 0, sizeof G);
     memset(g_lech, 0, sizeof g_lech);
-    int con = 0;
-    for (int k = 0; k < m.so_vet; k++) {
-        Vet* v = &m.vet[k];
-        if (!dang_thay[k] || (day && v->hinh[0] == 0)) {
-            if (v->n >= IT_HINH_NHAT) m.so_dung += dung_diem(cam, v);
-        } else {
-            m.vet[con++] = *v;                            // chưa xong thì giữ lại, dồn lên đầu sổ
-        }
-    }
+    int da_xet = 0, con = 0;
+    for (int dai = CUA_SO; dai >= IT_HINH_NHAT; dai--)
+        for (int k = 0; k < m.so_vet && da_xet < DIEM_MOI_HINH; k++)
+            if (xong[k] && m.vet[k].n == dai) {
+                m.so_dung += dung_diem(cam, &m.vet[k]);
+                da_xet++;
+            }
+    for (int k = 0; k < m.so_vet; k++)
+        if (!xong[k]) m.vet[con++] = m.vet[k];            // chưa xong thì giữ lại, dồn lên đầu sổ
     m.so_vet = con;
     if (m.so_dung > 0) sua(&G[0][0], 6 * m.so_cu, 6 * m.so_cu, RONG_H, GOC, g_lech, NHIEU_DIEM);
     if (day) {

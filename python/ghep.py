@@ -47,7 +47,9 @@ NHIEU_DUNG = 0.02            # lúc đứng yên, vận tốc lệch khỏi 0 kh
 GIAY_DUNG_YEN = 4     # đầu bài phải đứng yên chừng này giây
 SO_HINH_NHO = 11      # cửa sổ: nhớ vị trí của 11 hình gần nhất
 IT_HINH_NHAT = 4      # điểm phải thấy ở ít nhất 4 hình thì mới dùng
-TROI_DUNG_YEN = 0.3   # các điểm trôi dưới 0,3 điểm ảnh thì coi như camera đứng yên
+DIEM_MOI_HINH = 12    # mỗi hình xét nhiều nhất 12 điểm đã theo dõi xong, để ARM kịp giờ
+TROI_DUNG_YEN = 0.3   # các điểm trôi dưới 0,3 điểm ảnh thì coi như camera chưa nhúc nhích
+CHO_DUNG_YEN = 0.5    # chưa nhúc nhích suốt 0,5 giây thì mới chắc là đứng yên, vì chạy chậm thì hai hình liền nhau cũng trôi rất ít
 
 # Bảng P và danh sách sai số xếp theo thứ tự này, mỗi thứ 3 số. Sau đó mỗi vị trí đã nhớ thêm 6 số.
 HUONG, TOC, VT, B_XOAY, B_GIA = (slice(i, i + 3) for i in range(0, 15, 3))
@@ -222,6 +224,27 @@ def tinh_cho(huong, vi_tri, thay):
     return diem
 
 
+class TheoDoiDiem:
+    """Theo dõi điểm như việc 10, thêm số hiệu để biết điểm nào là điểm nào."""
+
+    def __init__(self):
+        self.bo_tim_diem = tao_bo_tim_diem()
+        self.truoc, self.diem, self.so_hieu, self.so_ke = None, np.empty((0, 2)), np.empty(0, dtype=int), 0
+
+    def them_hinh(self, hinh):
+        """Trả về số hiệu và vị trí của các điểm đang thấy."""
+        nay = tao_cac_tang(hinh)
+        if len(self.diem):
+            moi, giu = theo_doi_chac(self.truoc, nay, self.diem)
+            self.diem, self.so_hieu = moi[giu], self.so_hieu[giu]
+        them = them_diem(self.bo_tim_diem, hinh, self.diem)
+        self.diem = np.concatenate([self.diem, them])
+        self.so_hieu = np.concatenate([self.so_hieu, self.so_ke + np.arange(len(them))])
+        self.so_ke += len(them)
+        self.truoc = nay
+        return self.so_hieu, self.diem
+
+
 class GhepCameraImu:
     """Nhận từng hình, trả về vị trí. Lo phần sổ sách: điểm nào thấy ở hình nào."""
 
@@ -231,14 +254,14 @@ class GhepCameraImu:
         self.vet = {}                  # số hiệu điểm -> danh sách (số hiệu hình, hướng nhìn thấy)
         self.cac_hinh = []             # số hiệu các hình đang có trong cửa sổ
         self.dem, self.so_dung = 0, 0
-        self.truoc = {}                # số hiệu điểm -> vị trí trên hình trước
+        self.gio_nho, self.da_nho = 0, {}   # hình đem ra so xem có trôi không: chụp lúc nào, số hiệu điểm -> vị trí
 
     def them_hinh(self, gio, so_hieu, diem):
         """so_hieu, diem: điểm nào đang thấy ở đâu trên hình. Trả về False nếu còn đang đứng yên lúc đầu."""
         j = gan_nhat(self.gio_imu, gio)
-        troi = [np.linalg.norm(p - self.truoc[s]) for s, p in zip(so_hieu, diem) if s in self.truoc]
-        self.truoc = dict(zip(so_hieu, diem))
+        troi = [np.linalg.norm(p - self.da_nho[s]) for s, p in zip(so_hieu, diem) if s in self.da_nho]
         if self.loc is None:
+            self.gio_nho, self.da_nho = gio, dict(zip(so_hieu, diem))
             if gio - self.gio_imu[0] >= GIAY_DUNG_YEN * 1e9:
                 self.loc, self.i = BoLoc(self.xoay[:j + 1], self.gia_toc[:j + 1]), j
             return self.loc is not None
@@ -246,9 +269,13 @@ class GhepCameraImu:
         doan = slice(self.i, j + 1)
         self.loc.doan(self.xoay[doan], self.gia_toc[doan], self.gio_imu[doan])
         self.i = j
-        if troi and np.median(troi) < TROI_DUNG_YEN:
-            self.loc.sua_dung_yen()    # đứng yên thì hình này không cho biết gì thêm, khỏi nhớ
-            self.so_dung = 0
+        self.so_dung = 0
+        gan_dung_yen = troi and np.median(troi) < TROI_DUNG_YEN
+        if gan_dung_yen and gio - self.gio_nho < CHO_DUNG_YEN * 1e9:
+            return True                # mới trôi một chút: hình này không cho biết gì thêm, mà cũng chưa chắc đứng yên
+        self.gio_nho, self.da_nho = gio, dict(zip(so_hieu, diem))    # từ giờ so với hình này
+        if gan_dung_yen:
+            self.loc.sua_dung_yen()
             return True
 
         self.loc.nho_vi_tri()
@@ -267,7 +294,10 @@ class GhepCameraImu:
             v = self.vet.pop(s)        # lấy ra khỏi sổ, vì mỗi lần thấy chỉ được dùng một lần
             if len(v) >= IT_HINH_NHAT:
                 cac_vet.append(([self.cac_hinh.index(k) for k, _ in v], np.array([h for _, h in v])))
-        self.so_dung = self.loc.sua_theo_diem(cac_vet)
+        # Có hình mất dấu cả trăm điểm, dùng hết thì không kịp giờ. Nên xếp điểm thấy ở nhiều hình lên trước
+        # (dấu trừ: xếp từ lớn tới nhỏ; bằng nhau thì giữ thứ tự cũ), lấy 12 điểm đầu, còn lại bỏ luôn.
+        cac_vet.sort(key=lambda vet: -len(vet[0]))      # key: xếp theo số này
+        self.so_dung = self.loc.sua_theo_diem(cac_vet[:DIEM_MOI_HINH])
         if day:
             self.loc.quen_vi_tri_cu()
             self.cac_hinh.pop(0)
@@ -293,27 +323,15 @@ def main():
     may = GhepCameraImu(*doc_imu(FILE_IMU))
     gio_that, that = doc_that(FILE_THAT)
     gio_hinh = iter(sorted(int(f.stem) for f in THU_MUC_HINH.glob("*.png")))
-    bo_tim_diem = tao_bo_tim_diem()
-    cac_tang_truoc, diem, so_hieu, so_ke = None, np.empty((0, 2)), np.empty(0, dtype=int), 0
+    theo_doi = TheoDoiDiem()
     duong, duong_that = [], []
     goc = that[:, :2].min(axis=0) - 0.5
     met = (that[:, :2].max(axis=0) + 0.5 - goc).max()
 
     def xu_ly(hinh):
-        nonlocal cac_tang_truoc, diem, so_hieu, so_ke
         gio = next(gio_hinh)
         bat_dau = time.perf_counter()
-        # Theo dõi điểm như việc 10, thêm số hiệu để biết điểm nào là điểm nào.
-        cac_tang_nay = tao_cac_tang(hinh)
-        if len(diem):
-            moi, giu = theo_doi_chac(cac_tang_truoc, cac_tang_nay, diem)
-            diem, so_hieu = moi[giu], so_hieu[giu]
-        them = them_diem(bo_tim_diem, hinh, diem)
-        diem = np.concatenate([diem, them])
-        so_hieu = np.concatenate([so_hieu, so_ke + np.arange(len(them))])
-        so_ke += len(them)
-        cac_tang_truoc = cac_tang_nay
-
+        so_hieu, diem = theo_doi.them_hinh(hinh)
         da_chay = may.them_hinh(gio, so_hieu.tolist(), diem)
         ms = (time.perf_counter() - bat_dau) * 1000
 

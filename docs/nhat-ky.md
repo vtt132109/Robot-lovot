@@ -86,6 +86,28 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
     - Giống Python trên cả ba bài, 6.771 hình, lệch chưa tới một phần tỉ cm.
     - Mỗi hình: laptop 0,8 ms (Python 19 ms), ARM của PYNQ-Z1 trung bình 29 đến 33 ms, hình nặng nhất 146 ms.
     - Chưa biết KV260 có kịp 20 ms không: trung bình có thể kịp, những hình nặng thì có thể vượt.
+26. **Nhận lại chỗ cũ** (`python/cho_cu.py`): robot quay lại chỗ từng đi thì tự sửa vị trí
+    - Sai số: bài dễ 10,2 xuống 8,5 cm, bài vừa 8,6 xuống 7,4 cm, bài khó 8,0 xuống 7,7 cm.
+    - Cố tình cho vị trí lệch dần thì kéo về được: 21,3 xuống 9,1 cm, 14,1 xuống 8,4 cm, 17,7 xuống 10,4 cm.
+    - Không nhận nhầm chỗ nào. Bỏ sót khá nhiều, nhưng sót thì đỡ hại hơn nhầm.
+    - Chưa thử hai chỗ giống hệt nhau, và đồ đạc bị dời.
+27. **Giả lập robot bánh xe** (`python/gia_lap_banh_xe.py`), vì bộ EuRoC quay từ máy bay nhỏ
+    - Không có encoder (bộ đếm vòng quay bánh xe): chạy thẳng 4,5 m lệch 99 cm, chạy vòng tròn đều thì hỏng hẳn.
+    - Có encoder: lệch khoảng 3 cm. Vậy **cần hỏi thầy động cơ có encoder không**.
+    - Một phần do bộ lọc của mình: xe bắt đầu chạy từ từ thì máy tưởng đang đứng yên. Đã sửa, xem mục 30.
+28. **Tra công cụ DPU của KV260:** trên giấy thì biên dịch được mạng trước khi có board, cần tải khoảng 6,4 GB. AMD không còn hỗ trợ nên phải tính tải sẵn. Chưa tải, chưa thử.
+29. **Giảm giờ của những hình nặng** ở phần ghép camera + IMU: mỗi hình chỉ xét 12 điểm
+    - Hình lâu nhất trên ARM của PYNQ-Z1: 145 ms còn 33 ms. Ước trên KV260 khoảng 16 ms, mức là 20 ms, chưa đo.
+    - Đổi lại sai số tăng nhẹ: 9,5 lên 10,2 cm, 8,6 giữ nguyên, 7,7 lên 8,1 cm. Giờ camera và IMU lệch 5 ms thì kém hơn trước.
+30. **Sửa lỗi máy tưởng xe chạy chậm là đứng yên**, cả bản Python và C
+    - Giả lập chạy thẳng 4,5 m, mọi thứ đo đúng tuyệt đối: lệch 327 cm còn 1,5 cm. Có nhiễu: 20,6 m còn 39 cm.
+    - Ba bài EuRoC gần như không đổi.
+31. **Mạng nhận mặt train có biến đổi ảnh đã xong:** nhận đúng **94,6%** (lần không biến đổi 91,2%), giả lập 8 bit còn 93,4%
+    - Hơn cả mạng train trên bộ lớn gấp 10 (93,2%). SFace vẫn hơn: 98,5%.
+    - Từ 18:02 đang train bộ lớn VFace100K 10 vòng có biến đổi ảnh, khoảng 5 tiếng rưỡi.
+32. **Chọn ngưỡng cho mạng mới với 5.744 người lạ:** ngưỡng 0,39 nhầm khoảng 1,4% và gọi đúng 143/144, ngưỡng 0,42 nhầm 0,6% và đúng 139/144
+    - Mặt rộng 28 điểm ảnh vẫn gọi đúng 96 đến 97%, mạng cũ 83 đến 89%.
+    - Mỗi người nên đăng ký ít nhất 5 ảnh.
 
 ### Vướng mắc và cách xử lý
 

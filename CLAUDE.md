@@ -50,7 +50,8 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
   - Hướng nghiêng lệch đáp án khoảng 2,5 độ gần như cố định. Nhóm OpenVINS cũng báo [hướng trong đáp án của bài này không chính xác](https://docs.openvins.com/gs-datasets.html), nên chưa chấm được phần hướng.
   - Riêng phần ghép: khoảng 14 ms mỗi hình trên laptop. Cộng theo dõi điểm thì hơn 100 ms, chưa chạy kịp 20 hình/giây.
   - **Thử thêm hai bài bay nhanh hơn (02/01/2027):** `V1_02_medium` 8,6 cm, `V1_03_difficult` 7,7 cm, không đổi thuật toán. Chạy: `python\ghep.py V1_02_medium`. Nhưng bay nhanh thì khớp giờ phải chặt hơn: bài khó lệch 5 ms là 18–24 cm, 10 ms là 65–71 cm, 20 ms thì hỏng. Bảng đầy đủ: N2 trong `docs/ke-hoach-chi-tiet.md`.
-  - **Chưa chắc:** mới thử ba bài trong cùng một phòng. Robot bánh xe chạy thẳng đều sẽ khó hơn (mục Chưa chốt, encoder). Chưa có bước nhận lại chỗ cũ.
+  - **Chưa chắc:** mới thử ba bài trong cùng một phòng. Robot bánh xe chạy thẳng đều khó hơn nhiều (mục Chưa chốt, encoder).
+- **Nhận lại chỗ cũ** (`python/cho_cu.py`, 02/01/2027): cứ 0,3 m hoặc 15 độ thì nhớ một mốc, gặp lại mốc cũ thì tính chỗ đứng rồi kéo vị trí về. Sai số ba bài: 10,2 → 8,5 cm, 8,6 → 7,4 cm, 8,0 → 7,7 cm. Không nhận nhầm lần nào, nhưng bỏ sót nhiều. Chưa thử hai chỗ giống hệt nhau. Chi tiết: N6 trong `docs/ke-hoach-chi-tiet.md`.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
@@ -109,6 +110,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 4. Tính vị trí chỉ bằng IMU, bắt đầu từ vị trí và độ lệch đúng của EuRoC: đã xong và đạt (việc 11). Mức đề ra là khoảng 2 cm sau 0,5 giây, 7 cm sau 1 giây.
 5. Ghép hai phần thành MSCKF: đã xong và đạt (việc 12), sai số 7,7 đến 9,5 cm trên ba bài. Mức đề ra là dưới 0,5 m.
 6. Thử mạng ở dạng số nguyên (INT8) bằng Python: đã xong (bước 1A-T). Thử nhận mặt với ảnh mặt thu nhỏ: đã xong (mục Cảm biến).
+7. Kế hoạch sau đó: phần P của `docs/ke-hoach-chi-tiet.md`.
 
 - **Chưa biết có kịp giờ không:** tìm điểm, ghép, lọc trên laptop mất 28,4 ms. Nhân 20 như cách ước lượng ARM thì khoảng 570 ms, trong khi mức là 50 ms. Đây là code Python và ước lượng rất thô; phải viết bằng C rồi đo trên ARM mới biết.
 - **Giới hạn:** LOVOT 3.0 có máy tính tới 100 TOPS. DPU B4096 ở 275 MHz chỉ khoảng 1,1 TOPS, B1152 khoảng 0,3 TOPS (tự tính: số phép tính mỗi nhịp × tần số), nên phải dùng mạng nhỏ hơn.
@@ -194,7 +196,7 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
 
     Ngưỡng 0,42 chọn trên chính 300 người lạ này nên số có phần đẹp hơn thật. Ngưỡng dùng thật chưa chốt. `nhan_dien.py` và `tu_nho.py` vẫn dùng SFace.
   - **Lệnh so các mạng (02/01/2027):** `python/thu_mang.py <file .onnx>`, gọi tên 5 người công khai và 300 người lạ, luôn có SFace. Nhóm người lạ A để chọn ngưỡng, nhóm B để chấm.
-  - **Biến đổi ảnh khi train:** `train_mat.py --bien-doi`, mặc định tắt. Thử trên bộ nhỏ LFW, 50 vòng, hai cặp: 37,6–39,2% lên 49,9–50,0%. Chưa thử trên VFace10K.
+  - **Biến đổi ảnh khi train:** `train_mat.py --bien-doi`, mặc định tắt. Thử trên bộ nhỏ LFW, 50 vòng, hai cặp: 37,6–39,2% lên 49,9–50,0%. Trên VFace10K, 40 vòng (02/01/2027): 91,2% lên **94,6%**, giả lập 8 bit 85,3% lên **93,4%**, ngưỡng 0,5 gọi đúng tên 132/144, nhầm 0/300 người lạ. File `models/mat_bien_doi.onnx`, tốt nhất trong các mạng tự train. Từ nay train nên bật. Thử 5.744 người lạ: ngưỡng 0,39 nhầm 1,4%, đúng tên 143/144; ngưỡng 0,42 nhầm 0,6%, đúng 139/144. Ngưỡng chưa chốt, bảng ở P3 trong `docs/ke-hoach-chi-tiet.md`.
   - **Thử 8 bit (`python/thu_int8.py`, 02/01/2027):** giả lập cách làm tròn của DPU trên mạng 40 vòng, chưa chạy DPU thật.
 
     | Dạng của mạng | Nhận đúng (cho nhầm 1%) |
@@ -205,7 +207,7 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
     | 8 bit, cân bằng kênh + bù trung bình | **85,3%** |
 
     Đổi thẳng bị hỏng vì các kênh trong một lớp to nhỏ chênh nhau hàng nghìn lần mà phải dùng chung một mức làm tròn. Hai cách sửa lấy từ [Data-Free Quantization](https://arxiv.org/abs/1906.04721), không cần train lại. Muốn mất ít hơn 6 điểm phần trăm thì phải train thêm một đoạn ở dạng 8 bit, chưa làm.
-- **Đã train 10 vòng trên VFace100K (02/01/2027, khoảng 5 tiếng):** nhận đúng **93,2%** (mạng cũ 91,2%), giả lập 8 bit còn 91,4% (mạng cũ 85,3%), ngưỡng 0,5 gọi đúng tên 130/144 (mạng cũ 118, SFace 140), nhầm 0/300 người lạ. File `models/mat_vface100k.onnx`. Đề xuất dùng mạng này cho KV260, chưa chốt. Bảng ở phần T của `docs/ke-hoach-chi-tiet.md`.
+- **Đã train 10 vòng trên VFace100K (02/01/2027, khoảng 5 tiếng):** nhận đúng **93,2%** (mạng cũ 91,2%), giả lập 8 bit còn 91,4% (mạng cũ 85,3%), ngưỡng 0,5 gọi đúng tên 130/144 (mạng cũ 118, SFace 140), nhầm 0/300 người lạ. File `models/mat_vface100k.onnx`. Nay đã thua mạng có biến đổi ảnh ở trên. Mạng nào cho KV260 thì chưa chốt. Bảng ở phần T của `docs/ke-hoach-chi-tiet.md`.
 - **5 người đóng vai người thân không phải là dữ liệu train.** Train cần bộ lớn có hàng nghìn người; mạng train trên ít người kém hơn hẳn (A7 tr. 6, 8).
 - Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet.
 - Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
@@ -276,7 +278,7 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - **[Chốt, 02/01/2027]** Dò điểm ở FPGA, thu nhỏ hình ở ARM (3,7 ms trên PYNQ-Z1), giữ bản C để đối chiếu.
   - Bảng đầy đủ: phần K của `docs/ke-hoach-chi-tiet.md`.
 - **Khối tìm góc FAST** (`python/tim_goc.py`, `systemc/tim_goc.cpp`, `c/tim_goc.c`, 02/01/2027). Ba bản giống hệt nhau và giống OpenCV. SystemC ước 3,66 ms ở 100 MHz; bản C trên ARM của PYNQ-Z1 mất khoảng 1,2 giây, nên khối này phải ở FPGA. Thay ORB bằng FAST thì việc 12 sai 11,03 cm (ORB 9,5) ở bài dễ, 8,0 cm (ORB 8,6) ở bài vừa. `theo_doi.py` vẫn dùng ORB. Chưa đưa lên FPGA.
-- **Phần ghép camera + IMU bằng C** (`c/ghep.c`, 02/01/2027), gồm cả lọc điểm sai. Giống Python trên cả ba bài (lệch chưa tới một phần tỉ cm). Mỗi hình: laptop 0,8 ms (Python 19 ms), ARM của PYNQ-Z1 trung bình 29 đến 33 ms, hình nặng nhất 146 ms. Mức trên KV260 là 20 ms, chưa đo được. Chi tiết: N5 trong `docs/ke-hoach-chi-tiet.md`.
+- **Phần ghép camera + IMU bằng C** (`c/ghep.c`, 02/01/2027), gồm cả lọc điểm sai. Giống Python trên cả ba bài (lệch chưa tới một phần tỉ cm). Từ N7, mỗi hình chỉ xét 12 điểm (`DIEM_MOI_HINH`, ở cả hai bản): ARM của PYNQ-Z1 trung bình 24 đến 27 ms, lâu nhất 33 ms (trước đó 146 ms). Sai số ba bài thành 10,2, 8,6 và 8,0 cm; các số của việc 12 ở trên đo trước lúc giới hạn. Mức trên KV260 là 20 ms, chưa đo được. Chi tiết: N5 và N7 trong `docs/ke-hoach-chi-tiet.md`.
 - **Khối C đầu tiên: đổi xám + làm mờ** (`c/xam_mo.c`, 01/01/2027). Giống hệt Python từng điểm (0/307.200 điểm lệch), thử thêm 7 loại ảnh khác cũng vậy.
   - Chạy: `wsl -d Lovot -- bash -c "gcc -O2 c/xam_mo.c -o /tmp/xam_mo_c && /tmp/xam_mo_c"`.
   - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms.
@@ -422,7 +424,7 @@ Hai phần chạy đồng thời trên cùng ARM, nên phải đo cả lúc ch�
 
 - Hai bài báo về KV260 ghi 117.120 LUT (S01 tr. 5, S02 tr. 9). Vẫn nên đối chiếu datasheet DS987 trước khi dùng để quyết định.
 - DPU và các khối HLS dùng chung bảng này. [Chốt, 02/01/2027] Có KV260 thì **thử DPU B4096 trước**, vì bản dựng sẵn cho KV260 chỉ có cỡ này ([DPU-PYNQ](https://github.com/Xilinx/DPU-PYNQ): PYNQ 3.0, Vitis AI 2.5). Trước đó nhắm B512–B1152; muốn dùng cỡ nhỏ thì phải tự dựng.
-  - Kho DPU-PYNQ đã đóng, và AMD ghi tài liệu Vitis AI (UG1414) là đã lỗi thời. Nên tải sẵn công cụ về giữ, hỏi trước khi tải.
+  - Kho DPU-PYNQ đã đóng, và AMD ghi tài liệu Vitis AI (UG1414) là đã lỗi thời. Nên tải sẵn công cụ về giữ, hỏi trước khi tải. Danh sách, dung lượng và các bước biên dịch: N9 trong `docs/ke-hoach-chi-tiet.md`.
   - B4096 dùng **hết UltraRAM**, vượt trần 75%. Cộng khối KLT 28.767 LUT thì khoảng 68% LUT, còn trong trần; cộng khối ORB cỡ eSLAM thì khoảng 92%, không được. Ước cỡ, vì khối KLT đo trên chip khác.
 
 | DPU trên KV260     | LUT    | DSP | BRAM | UltraRAM  | Nguồn     |
@@ -509,6 +511,7 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 - Khi nào có KV260, khung và động cơ (hạn nộp: không có). Nếu tự mua KV260: MLAB (Hà Nội) 11,8 triệu chưa VAT, chưa gồm nguồn, phải hỏi còn hàng; DigiKey đang hết.
 - Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Đã tải và tách sẵn VFace100K trên server (4.161.743 ảnh, 99.955 người): 1 vòng hết 30,6 phút, vậy 10 vòng khoảng 5 tiếng, 40 vòng khoảng 20 tiếng. Đã train thật 10 vòng. Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
 - Encoder bánh xe: hỏi thầy động cơ được cấp có không. Với 1 camera + IMU, robot chạy thẳng đều hoặc cua đều thì không biết đúng quãng đường; thêm encoder thì biết được ([VINS on wheels](https://experts.umn.edu/en/publications/vins-on-wheels/)). Encoder không tốn cổng camera.
+  - **Đã giả lập (02/01/2027, `python/gia_lap_banh_xe.py`): cần encoder.** Không có thì chạy thẳng 4,5 m lệch 99 cm, vòng tròn đều thì hỏng; có thì lệch khoảng 3 cm. Một phần do bộ lọc: lỗi tưởng xe chạy chậm là đứng yên đã sửa (N10), còn cửa sổ 11 hình chỉ dài 0,5 giây thì chưa (P1). Chi tiết: N8 trong `docs/ke-hoach-chi-tiet.md`.
 - Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
 - Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8 (giả lập: 91,2% còn 85,3%).
 - "Fessi file" trong ghi chép gốc: tạm hiểu là _feasible_ (tính khả thi).

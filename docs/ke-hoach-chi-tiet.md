@@ -450,6 +450,9 @@ Lập 02/01/2027. [Đề xuất], chưa bắt đầu, trừ N1 đang chờ train
 | N4 | Khối đọc IMU và phát xung chụp (bước I5) | Có IMU là thử được ngay | |
 | N5 | Viết phần ghép camera + IMU bằng C | Biết ARM có kịp 20 ms không | PYNQ-Z1 để đo ARM |
 | N6 | Nhận lại chỗ cũ bằng Python | Robot tự sửa sai số khi về chỗ từng đi | |
+| N7 | Giảm giờ của những hình nặng trong `ghep.c` | Hình nặng nhất bớt vượt 20 ms | PYNQ-Z1 để đo ARM |
+| N8 | Giả lập robot bánh xe, có và không có encoder | Biết có cần encoder không | |
+| N9 | Tra công cụ DPU của KV260 | Biết biên dịch mạng được trước khi có board không | |
 
 Phải chờ hàng: I2 đến I4 (cần IMU), I7 đến I9 và C5 (cần camera), I10 (cần KV260). Đưa khối nào lên FPGA cũng chờ người dùng bảo.
 
@@ -571,6 +574,8 @@ Xong khi: cả đường đi lệch bản Python dưới 1 cm, và có thời gi
 | Hình lâu nhất | chưa đo | 5 đến 10 | 79 đến 146 |
 | Lọc điểm sai | khoảng 14 | 0,1 | 2,5 đến 2,7 |
 
+Bảng này đo trước khi giới hạn số điểm. Số mới ở N7.
+
 - Trên ARM: gom phương trình 17 ms, sửa bằng bộ lọc 10 ms, tính chỗ của từng điểm 5 ms, cộng dồn IMU 1 ms.
 - **KV260 chưa đo.** ARM của nó chạy 1.333 MHz, board này 650 MHz. Chỉ tính riêng tốc độ đó thì trung bình khoảng 16 ms, trong mức 20, nhưng những hình nặng thì vượt. Hình nặng là hình có nhiều điểm mất dấu cùng lúc; nếu cần thì giới hạn số điểm dùng mỗi hình.
 - Đã thử đổi cách gom phương trình sang đi theo hàng: chậm hơn (39 ms so với 35 ms trên cùng 900 hình), nên bỏ.
@@ -583,6 +588,158 @@ Xong khi: cả đường đi lệch bản Python dưới 1 cm, và có thời gi
 4. Chấm bằng đáp án của EuRoC: số lần nhận đúng, nhận nhầm, và sai số trước và sau.
 
 Xong khi: không nhận nhầm chỗ nào, và sai số không tăng. Nhận nhầm tệ hơn không nhận ra, vì nó kéo robot sang chỗ sai.
+
+**Kết quả (02/01/2027): đạt.** File `python/cho_cu.py`. Chạy: `.venv\Scripts\python.exe python\cho_cu.py V1_02_medium`. Phần ghép camera + IMU không bị sửa.
+
+Cách làm khác kế hoạch một chỗ: không chỉ so hai hình, mà tính luôn mỗi điểm của hình cũ nằm ở đâu trong phòng, rồi từ đó tính ngược ra chỗ mình đang đứng. Phải có ít nhất 30 điểm cùng khớp mới tin. Điểm khớp càng nhiều thì kéo về càng mạnh, không bao giờ kéo hết.
+
+| Sai số cả đường đi | V1_01 dễ | V1_02 vừa | V1_03 khó |
+| --- | --- | --- | --- |
+| Chưa kéo về | 10,2 cm | 8,6 cm | 8,0 cm |
+| Kéo về khi nhận ra chỗ cũ | **8,5 cm** | **7,4 cm** | **7,7 cm** |
+| Cố tình cho lệch dần, chưa kéo về | 21,3 cm | 14,1 cm | 17,7 cm |
+| Cố tình cho lệch dần, kéo về | **9,1 cm** | **8,4 cm** | **10,4 cm** |
+| Giờ lệch 5 ms, chưa kéo / kéo về | chưa đo | 11,6 / 9,7 cm | 30,5 / 17,6 cm |
+
+Hai dòng đầu đo với bộ lọc mới nhất (N7 và N10), ba dòng sau đo trước N10. Chưa giới hạn 12 điểm thì kéo về được 6,8, 6,4 và 7,8 cm.
+
+- Bài khó giảm ít, vì hình tối, ít điểm. Trước khi sửa N10 thì bài này còn tăng nhẹ (8,1 lên 8,4 cm), nên đừng trông chờ nhiều khi vị trí vốn đã lệch ít.
+- "Lệch dần": thêm vào vị trí 0,05 độ và 0,5 cm mỗi giây, để giả làm lúc chạy rất lâu.
+- **Nhận nhầm: 0.** Ba bài nhận ra 47, 57 và 23 lần. So với đáp án, một nửa số lần đo lệch dưới 3 đến 7 cm. Chỉ một lần lệch hơn 30 cm (42 đến 47 cm), đã mở hình ra xem: đúng chỗ, nhưng hai lần đứng cách nhau xa nên đo kém.
+- Thử thêm 24.818 cặp hình nhìn hai hướng khác hẳn nhau: nhiều nhất chỉ 7 điểm khớp, mức đòi là 30.
+- Bỏ sót nhiều: trong những mốc có quay lại chỗ cũ (cách dưới 1 m, lệch dưới 30 độ) thì nhận ra được khoảng 15 đến 44%. Chấp nhận, vì thà sót còn hơn nhầm.
+- Mỗi mốc khoảng 130 đến 170 ms trên laptop, chỉ làm khi đi được 0,3 m hoặc xoay 15 độ. Trên robot thì chạy ở luồng riêng.
+- **Chưa thử:** hai chỗ trông giống hệt nhau (hai cánh cửa như nhau), đồ đạc bị dời, tắt máy rồi bật lại. Càng đi lâu càng nhiều mốc nên tìm càng chậm, chưa có bước bỏ bớt mốc. Các mức (30 điểm, 60 điểm) chọn trên chính ba bài này.
+
+### N7: giảm giờ của những hình nặng
+
+**Kết quả (02/01/2027): đạt.** Hình nặng là hình có cả trăm điểm mất dấu cùng lúc. Nay mỗi hình chỉ xét nhiều nhất 12 điểm, điểm nào thấy ở nhiều hình thì xét trước, còn lại bỏ. Sửa cả `python/ghep.py` và `c/ghep.c`, hai bản vẫn giống nhau trên cả ba bài.
+
+| | V1_01 dễ | V1_02 vừa | V1_03 khó |
+| --- | --- | --- | --- |
+| Sai số, trước → sau | 9,5 → 10,2 cm | 8,6 → 8,6 cm | 7,7 → 8,1 cm |
+| ARM của PYNQ-Z1, trung bình | chưa đo | 34,5 → 27,1 ms | 29,4 → 24,1 ms |
+| ARM của PYNQ-Z1, hình lâu nhất | chưa đo | 81 → **33 ms** | 145 → **33 ms** |
+
+- KV260 chưa đo. Chỉ tính theo tốc độ ARM thì hình lâu nhất khoảng 16 ms, cộng lọc điểm sai khoảng 1 ms nữa, trong mức 20.
+- **Đổi lại, khó thì kém hơn:** giờ lệch 5 ms ở bài khó từ 23,7 lên 30,5 cm; bịt camera 3 giây ở bài vừa từ 12,5 lên 14,5 cm, nhưng ở bài khó lại giảm từ 18,1 còn 14,9 cm.
+- Mức 16 không đỡ hơn rõ. Mức 20 thì giờ lệch 5 ms còn 22,9 cm nhưng lâu hơn. Có KV260 mà còn dư giờ thì nên tăng lên 20.
+- Mức 12 chọn trên chính ba bài này.
+
+### N8: robot bánh xe có cần encoder không
+
+**Kết quả (02/01/2027): cần.** Chưa có robot nên `python/gia_lap_banh_xe.py` tự tạo căn phòng 6 × 6 m và đường đi, rồi cho vào đúng bộ lọc của việc 12. Encoder là bộ đếm vòng quay bánh xe. Mỗi dòng chạy 3 lần, ghi lần giữa và lần tệ nhất.
+
+| Kiểu chạy | Không encoder | Có encoder |
+| --- | --- | --- |
+| Thẳng đều 4,5 m | 99 / 251 cm | 3,1 / 5,4 cm |
+| Vòng tròn đều 15 m | hỏng (56 / 200 m) | 2,9 / 4,1 cm |
+| Đi, dừng, quay, 12 m | 110 / 189 cm | 3,0 / 3,7 cm |
+
+Bảng trên đo với bộ lọc đã giới hạn 12 điểm (N7). Chưa giới hạn thì không encoder lệch 62 cm, hỏng, 34 cm; có encoder 2,0, 1,7, 2,7 cm.
+
+- Kiểm tra bộ giả lập: đo đúng tuyệt đối, chạy nhanh chậm liên tục thì bộ lọc lệch 0,7 cm, vậy bộ giả lập không sai.
+- Nếu lỗi dò điểm trôi dần thay vì nhảy lung tung thì không encoder đỡ hơn: 25, 72 và 19 cm, nhưng vòng tròn có lần vẫn hỏng hẳn.
+- Encoder báo dư 5% thì quãng đường cũng dư 5%, lệch 10 cm, nên phải đo đúng cỡ bánh xe. Bánh trượt 1 giây thì lệch 22 cm, tệ nhất 44 cm.
+- **Một phần là do bộ lọc của mình:**
+  - 11 hình ở 20 hình/giây chỉ dài 0,5 giây, chạy chậm thì các hình gần như đứng cùng một chỗ. Lấy thưa còn 7 hình/giây thì còn 4 đến 35 cm và không hỏng (đo trước N7).
+  - Lúc xe bắt đầu chạy hoặc dừng lại từ từ, máy tưởng là đang đứng yên. **Đã sửa ở N10.**
+- **Không giống thật:** điểm không bao giờ bị che hay nhòe, sàn phẳng, không rung. Chỉ nên tin xu hướng, không tin từng con số.
+
+### N9: công cụ DPU của KV260
+
+**Kết quả (02/01/2027): trên giấy thì biên dịch được trước khi có board, chưa tải và chưa thử.**
+
+1. Cài Docker vào WSL `Lovot` (chưa có).
+2. Tải [`xilinx/vitis-ai-cpu:2.5`](https://hub.docker.com/r/xilinx/vitis-ai-cpu/tags): 6,4 GB, mở ra [khoảng 18 GB](https://github.com/Xilinx/DPU-PYNQ/blob/master/host/README.md). Phải đồng ý [điều khoản của AMD](https://github.com/Xilinx/Vitis-AI/blob/v2.5/docker/dockerfiles/PROMPT.txt).
+3. Đổi mạng tự train sang 8 bit bằng [100 đến 1000 ảnh](https://docs.amd.com/r/2.5-English/ug1414-vitis-ai/Preparing-Files-for-vai_q_pytorch), lấy từ ảnh train công khai. Công cụ có sẵn hai cách sửa giống `thu_int8.py`.
+4. Biên dịch cho B4096 bằng [`vai_c_xir`](https://docs.amd.com/r/2.5-English/ug1414-vitis-ai/Compiling-for-DPU).
+
+- Theo [bảng phép tính](https://docs.amd.com/r/2.5-English/ug1414-vitis-ai/Currently-Supported-Operators), mạng tự train chạy gần hết trên DPU, chỉ bước chuẩn hóa ảnh ở ARM. YuNet phải cắt bỏ phần cuối (Sigmoid, đổi chiều bảng) cho ARM làm, và phải dùng bản PyTorch.
+- **Nên tải sẵn:** AMD ghi cách dùng DPU này là [lỗi thời, không còn hỗ trợ](https://docs.amd.com/r/en-US/ug1414-vitis-ai), bản [Vitis AI mới](https://github.com/amd/Vitis-AI) chỉ dành cho chip Versal. Lỡ họ gỡ file thì khó dựng lại.
+- **Chưa biết:** RAM 15,7 GB của laptop có đủ không, mạng 8 bit thật được bao nhiêu điểm, DPU thật chia việc ra sao.
+
+### N10: máy tưởng xe chạy chậm là đứng yên
+
+**Kết quả (02/01/2027): đã sửa**, cả `python/ghep.py` và `c/ghep.c`.
+
+- **Lỗi:** máy so hình này với hình ngay trước, cách 0,05 giây. Điểm trôi dưới 0,3 điểm ảnh thì coi là đứng yên và ép vận tốc về 0. Xe chạy tới dưới khoảng 0,1 m/giây cũng chỉ trôi chừng đó.
+- **Cách sửa:** giữ một hình lại để so. Chưa trôi tới 0,3 điểm ảnh suốt 0,5 giây thì mới coi là đứng yên.
+
+| Lệch vị trí, không encoder | Trước | Sau |
+| --- | --- | --- |
+| Chạy thẳng, mọi thứ đo đúng tuyệt đối | 327 cm | **1,5 cm** |
+| Đi, dừng, quay, mọi thứ đo đúng tuyệt đối | 32 cm | **0,3 cm** |
+| Chạy thẳng, lỗi dò điểm trôi dần, 8 lần, lần giữa | 20,6 m | **39 cm** |
+| Đi, dừng, quay, lỗi dò điểm trôi dần, 8 lần, lần giữa | 23 cm | 28 cm |
+| Ba bài EuRoC | 10,2 / 8,6 / 8,1 cm | 10,2 / 8,6 / 8,0 cm |
+
+- Nếu lỗi dò điểm nhảy lung tung thì không encoder vẫn hỏng như trước (chạy thẳng 152 cm, vòng tròn 46 m). Có encoder thì 2,9 đến 3,0 cm.
+- Bản C giống Python trên cả ba bài. Cấy 6 lỗi vào chỗ sửa, bắt được cả 6. Chưa đo lại giờ trên ARM.
+
+### Kết quả N1, mạng có biến đổi ảnh (02/01/2027)
+
+Train lại VFace10K 40 vòng, chỉ thêm `--bien-doi`. File `models/mat_bien_doi.onnx`.
+
+| Mạng | Nhận đúng (cho nhầm 1%) | Giả lập 8 bit | Đúng tên, ngưỡng 0,5 | Nhầm người lạ |
+| --- | --- | --- | --- | --- |
+| VFace10K, không biến đổi | 91,2% | 85,3% | 118/144 | 0/300 |
+| VFace100K, không biến đổi | 93,2% | 91,4% | 130/144 | 0/300 |
+| **VFace10K, có biến đổi** | **94,6%** | **93,4%** | 132/144 | 0/300 |
+| SFace | 98,5% | không thử | 140/144 | 1/300 |
+
+- Hơn 3,4 điểm, vượt mức 2 điểm đã đề ra, nên đang dùng cách này cho bộ lớn (P4).
+- Bộ nhỏ mà biến đổi ảnh thì hơn cả bộ lớn không biến đổi, lại train nhanh hơn 2,5 lần.
+- Ngưỡng 0,399 thì đúng 142/144, nhầm 2/300 người lạ.
+- Cao nhất là 95,1% ở vòng 34, lấy mạng ở vòng 40 để không chọn theo chính bài chấm.
+
+## Phần P: làm tiếp sau phần N
+
+Lập 02/01/2027. [Đề xuất]. Vẫn chỉ cần laptop, server và PYNQ-Z1. Xếp theo mức giúp được cho robot bánh xe.
+
+| # | Việc | Xong khi | Chờ gì |
+| --- | --- | --- | --- |
+| P1 | Nhớ hình thưa ra khi robot chạy chậm | Robot bánh xe không encoder hết hỏng, EuRoC không kém quá 1 cm | Đang làm |
+| P2 | Nhận lại chỗ cũ bằng C | Giống Python trên ba bài, có giờ trên ARM | Đang làm |
+| P3 | Thử mạng mới với mặt nhỏ, ảnh xám, nhiều người lạ hơn | Có ngưỡng dùng thật, nhầm người lạ nhiều nhất 2% | Xong |
+| P4 | Train VFace100K 10 vòng có biến đổi ảnh | So với 94,6% | Server, từ 18:02, khoảng 5 tiếng rưỡi |
+| P5 | Đưa encoder vào `ghep.py` rồi `ghep.c` | Giả lập lệch dưới 5 cm, bánh trượt thì tự bỏ qua | P1 |
+| P6 | Ghép các khối C của phần tự đi thành một chương trình: thu nhỏ, tìm góc, KLT, ghép IMU, nhận lại chỗ cũ | Đọc hình EuRoC ra vị trí, sai số ngang bản Python, biết giờ của cả dây chuyền | P1, P2 |
+| P7 | Lưu các chỗ đã nhớ để bật máy lại vẫn dùng, thử hai chỗ giống nhau | Bật lại vẫn nhận ra chỗ cũ, không nhận nhầm | P2 |
+| P8 | Tải công cụ DPU, biên dịch thử mạng tự train | Ra file chạy cho B4096, điểm 8 bit thật so với 93,4% | Người dùng đồng ý tải 6,4 GB và điều khoản của AMD |
+
+Thứ tự: P1 đến P4 làm cùng lúc, rồi P5, P6, P7. P8 làm lúc nào cũng được.
+
+- **P5:** encoder chỉ báo tốc độ bánh xe, thêm một bước sửa giống bước "đứng yên". Phải đo cỡ bánh xe cho đúng, và bỏ qua khi bánh trượt (số đo lệch quá nhiều so với đoán). Chưa biết động cơ có encoder không, nên chỉ thử bằng giả lập.
+- **P6:** chưa có khối tìm điểm nào bằng C ngoài FAST, mà FAST làm bài dễ kém đi 1,5 cm. Chấp nhận, vì khối này sẽ nằm ở FPGA.
+- **P7:** sợ nhất là nhận nhầm. Hai cánh cửa giống nhau thì phải đợi thêm vài hình nữa cùng đồng ý mới kéo.
+
+**Kết quả P3 (02/01/2027):** mạng `mat_bien_doi` hơn mạng VFace100K cũ, nhất là khi mặt nhỏ.
+
+Ngưỡng, thử với 5.744 người lạ trong LFW (trước chỉ có 300) và 144 ảnh của 5 người quen:
+
+| Ngưỡng | Nhầm người lạ | Đúng tên |
+| --- | --- | --- |
+| 0,386 | 1,41% | 143/144 |
+| 0,42 | 0,61% | 139/144 |
+| 0,45 | 0,28% | 136/144 |
+| 0,5 | 0,03% | 132/144 |
+
+Gọi đúng tên khi mặt nhỏ, ảnh màu / ảnh xám. Mỗi mạng dùng ngưỡng riêng, nhầm người lạ khoảng 1,3 đến 1,5%:
+
+| Mặt rộng (điểm ảnh) | SFace | Mạng mới | VFace100K cũ |
+| --- | --- | --- | --- |
+| 55 | 100 / 100% | 99 / 99% | 98 / 95% |
+| 33 | 100 / 99% | 99 / 97% | 92 / 93% |
+| 28 | 98 / 97% | 97 / 96% | 89 / 83% |
+| 22 | 92 / 69% | 88 / 66% | 78 / 53% |
+
+- **[Đề xuất]** Mức 2% thì dùng ngưỡng 0,39. Robot nhìn một người qua nhiều hình nên dễ nhầm hơn số trên; muốn chắc thì 0,42. Chốt khi có camera thật.
+- Đăng ký 10 ảnh: 143/144, 5 ảnh: 140, 3 ảnh: 137. Nên chụp ít nhất 5 ảnh mỗi người.
+- Ở 22 điểm ảnh với ảnh xám, hỏng là do YuNet chỉ tìm thấy 70% số mặt.
+- Chưa thử: hình nhòe, thiếu sáng, mạng 8 bit, người nhà giống nhau.
+
+**Phải chờ hàng hoặc chờ thầy:** IMU và camera (I2 đến I4, I7 đến I9, C5), encoder thật, KV260. **Chỉ làm khi người dùng bảo:** đưa FAST lên FPGA.
 
 ## Không làm trong đợt này
 

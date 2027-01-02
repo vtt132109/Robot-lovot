@@ -17,9 +17,9 @@ import numpy as np
 import theo_doi
 from do_khoi import THU_MUC_MAU
 from doc_imu import FILE_IMU, doc_imu
-from ghep import GhepCameraImu
+from ghep import GhepCameraImu, TheoDoiDiem
 from loai_sai import SO_LAN_THU, loai_sai
-from tim_diem import TEN_BAI, THU_MUC_HINH, tao_bo_tim_diem
+from tim_diem import TEN_BAI, THU_MUC_HINH
 
 MOI_MAY_HINH = 50    # cứ 50 hình thì lưu lại một bài thử lọc điểm sai
 
@@ -43,23 +43,10 @@ def main():
     theo_doi.loai_sai = loc_va_ghi     # từ giờ theo_doi.py gọi hàm của mình thay cho hàm cũ
     gio_imu, xoay, gia_toc = doc_imu(FILE_IMU)
     may = GhepCameraImu(gio_imu, xoay, gia_toc)
-    bo_tim_diem = tao_bo_tim_diem()
-    truoc, diem, so_hieu, so_ke = None, np.empty((0, 2)), np.empty(0, dtype=int), 0
-    vao, ra = [], []
+    bo_theo_doi, vao, ra = TheoDoiDiem(), [], []
 
     for file in sorted(THU_MUC_HINH.glob("*.png")):
-        # Theo dõi điểm, giống hệt trong ghep.py.
-        hinh = cv2.imread(str(file), cv2.IMREAD_GRAYSCALE)
-        nay = theo_doi.tao_cac_tang(hinh)
-        if len(diem):
-            moi, giu = theo_doi.theo_doi_chac(truoc, nay, diem)
-            diem, so_hieu = moi[giu], so_hieu[giu]
-        them = theo_doi.them_diem(bo_tim_diem, hinh, diem)
-        diem = np.concatenate([diem, them])
-        so_hieu = np.concatenate([so_hieu, so_ke + np.arange(len(them))])
-        so_ke += len(them)
-        truoc = nay
-
+        so_hieu, diem = bo_theo_doi.them_hinh(cv2.imread(str(file), cv2.IMREAD_GRAYSCALE))
         gio = int(file.stem)
         da_chay = may.them_hinh(gio, so_hieu.tolist(), diem)
         vao.extend([[gio - gio_imu[0], len(diem)], np.column_stack([so_hieu, diem]).ravel()])
