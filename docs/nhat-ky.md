@@ -79,6 +79,13 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
     - 1 phút giả lập: đủ 12.000 số đo và 1.200 xung chụp, không mất gì, giờ đúng từng nhịp.
     - Đứt dây, nhầm chip, IMU báo trễ, ARM bận quá lâu: khối đều báo lỗi. Chưa thử với chip thật.
 23. **Đang train lại VFace10K, 40 vòng, có biến đổi ảnh** trên server, từ 15:49, khoảng 2 tiếng. Mọi cài đặt khác giống lần được 91,2%.
+24. **Khối tìm góc FAST** bằng Python, SystemC và C (`tim_goc`): ba bản giống hệt nhau và giống OpenCV
+    - Ước lượng mạch ở 100 MHz: 3,66 ms mỗi hình. Bản C trên ARM của PYNQ-Z1 mất khoảng 1,2 giây, nên khối này phải ở FPGA.
+    - Thay ORB bằng FAST: bài dễ sai 11,03 cm (ORB 9,5, mức đề ra 11), bài vừa 8,0 cm (ORB 8,6). Chưa đổi, vẫn dùng ORB.
+25. **Phần ghép camera + IMU bằng C** (`c/ghep.c`), gồm cả lọc điểm sai
+    - Giống Python trên cả ba bài, 6.771 hình, lệch chưa tới một phần tỉ cm.
+    - Mỗi hình: laptop 0,8 ms (Python 19 ms), ARM của PYNQ-Z1 trung bình 29 đến 33 ms, hình nặng nhất 146 ms.
+    - Chưa biết KV260 có kịp 20 ms không: trung bình có thể kịp, những hình nặng thì có thể vượt.
 
 ### Vướng mắc và cách xử lý
 

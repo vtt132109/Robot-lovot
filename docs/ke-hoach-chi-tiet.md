@@ -490,7 +490,7 @@ Xong khi: biết sai số từng bài và vì sao hỏng. Mức đề ra: bài v
 
 ### N3: khối tìm góc FAST
 
-Cách làm của FAST: nhìn 16 điểm trên vòng tròn quanh một điểm. Nếu có 9 điểm liền nhau đều sáng hơn, hoặc đều tối hơn, ít nhất 10 mức thì đó là góc.
+Cách làm của FAST: nhìn 16 điểm trên vòng tròn quanh một điểm. Nếu có 9 điểm liền nhau đều sáng hơn, hoặc đều tối hơn, quá 10 mức thì đó là góc (đúng 10 thì chưa tính, giống OpenCV).
 
 1. **Python:** tự viết FAST bằng số nguyên. So với OpenCV xem có ra cùng các điểm không.
 2. Chỉ giữ điểm rõ nhất trong ô 3×3 và chia hình thành 40 ô, mỗi ô vài điểm, để điểm trải đều.
@@ -500,6 +500,26 @@ Cách làm của FAST: nhìn 16 điểm trên vòng tròn quanh một điểm. N
 6. **C:** viết lại bằng C, so với Python, đo trên laptop và ARM.
 
 Xong khi: ba bản ra giống hệt nhau, và sai số của việc 12 không quá 11 cm.
+
+**Kết quả (02/01/2027): ba bản giống hệt nhau, nhưng sai số hụt mức đúng 0,03 cm** (`python/tim_goc.py`, `systemc/tim_goc.cpp`, `c/tim_goc.c`).
+
+- Python giống hệt FAST của OpenCV, SystemC và C giống hệt Python, trên 7 hình (3 hình thật, một màu, kẻ sọc, 2 hình ngẫu nhiên). Cố tình làm sai 9 chỗ, bắt được cả 9.
+
+| Sai số việc 12 | Dùng ORB | Dùng FAST |
+| --- | --- | --- |
+| `V1_01_easy` | 9,5 cm | **11,03 cm** (mức 11) |
+| `V1_02_medium` | 8,6 cm | 8,0 cm |
+
+- Một bài kém hơn, một bài tốt hơn, nên chưa thấy FAST thua rõ. `theo_doi.py` **vẫn dùng ORB**. Muốn đổi thì người dùng quyết.
+
+| Thời gian một hình 752×480 | |
+| --- | --- |
+| SystemC, ước lượng mạch ở 100 MHz / 200 MHz | 3,66 ms / 1,83 ms |
+| C trên laptop | khoảng 24 đến 29 ms |
+| C trên ARM của PYNQ-Z1 (1 nhân) | **khoảng 1.230 ms** |
+
+- Bản C viết theo kiểu cho FPGA nên chạy trên ARM rất chậm. Khối này phải nằm ở FPGA, đúng như dự định. Chưa đưa lên FPGA.
+- Phần chia 8×5 ô mới có bản Python, dự định để ở ARM.
 
 ### N4: khối đọc IMU và phát xung chụp
 
@@ -537,6 +557,23 @@ Phải đo bằng chip thật mới biết:
 4. Đo trên ARM của PYNQ-Z1.
 
 Xong khi: cả đường đi lệch bản Python dưới 1 cm, và có thời gian thật trên ARM. Mức cho phép trên KV260 là 20 ms mỗi hình.
+
+**Kết quả (02/01/2027): đạt** (`c/ghep.c`, dữ liệu mẫu tạo bằng `python/do_ghep.py <bài>`). Chạy: `wsl -d Lovot -- bash -c "gcc -O3 c/ghep.c -o /tmp/ghep_c -lm && /tmp/ghep_c V1_02_medium"`.
+
+- So với Python trên cả ba bài, 6.771 hình: vị trí lệch nhiều nhất chưa tới một phần tỉ cm, hình nào cũng dùng đúng số điểm như Python. Chạy trên ARM cũng vậy (hai bài).
+- Lọc điểm sai (RANSAC): 134 cặp hình, 23.244 điểm, giữ và bỏ giống hệt Python.
+- Cố tình làm sai 20 chỗ, bắt được cả 20. Mức "dưới 1 cm" để lọt 5 lỗi nhỏ, nên bài so dùng mức 0,001 cm.
+
+| Thời gian mỗi hình (ms) | Python, laptop | C, laptop | C, ARM của PYNQ-Z1 (1 nhân) |
+| --- | --- | --- | --- |
+| Ghép camera + IMU, trung bình | 19 | 0,7 đến 0,8 | **29 đến 33** |
+| 99% số hình dưới | chưa đo | 1,5 đến 1,8 | 58 đến 70 |
+| Hình lâu nhất | chưa đo | 5 đến 10 | 79 đến 146 |
+| Lọc điểm sai | khoảng 14 | 0,1 | 2,5 đến 2,7 |
+
+- Trên ARM: gom phương trình 17 ms, sửa bằng bộ lọc 10 ms, tính chỗ của từng điểm 5 ms, cộng dồn IMU 1 ms.
+- **KV260 chưa đo.** ARM của nó chạy 1.333 MHz, board này 650 MHz. Chỉ tính riêng tốc độ đó thì trung bình khoảng 16 ms, trong mức 20, nhưng những hình nặng thì vượt. Hình nặng là hình có nhiều điểm mất dấu cùng lúc; nếu cần thì giới hạn số điểm dùng mỗi hình.
+- Đã thử đổi cách gom phương trình sang đi theo hàng: chậm hơn (39 ms so với 35 ms trên cùng 900 hình), nên bỏ.
 
 ### N6: nhận lại chỗ cũ
 

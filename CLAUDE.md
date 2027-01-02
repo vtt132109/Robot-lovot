@@ -275,6 +275,8 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - Cho chip KV260: kịp 200 MHz, 24.535 LUT (21%), 165 DSP (13%), ước 2,1 đến 2,7 ms. Cộng DPU B4096 thì khoảng 65% LUT, 70% DSP.
   - **[Chốt, 02/01/2027]** Dò điểm ở FPGA, thu nhỏ hình ở ARM (3,7 ms trên PYNQ-Z1), giữ bản C để đối chiếu.
   - Bảng đầy đủ: phần K của `docs/ke-hoach-chi-tiet.md`.
+- **Khối tìm góc FAST** (`python/tim_goc.py`, `systemc/tim_goc.cpp`, `c/tim_goc.c`, 02/01/2027). Ba bản giống hệt nhau và giống OpenCV. SystemC ước 3,66 ms ở 100 MHz; bản C trên ARM của PYNQ-Z1 mất khoảng 1,2 giây, nên khối này phải ở FPGA. Thay ORB bằng FAST thì việc 12 sai 11,03 cm (ORB 9,5) ở bài dễ, 8,0 cm (ORB 8,6) ở bài vừa. `theo_doi.py` vẫn dùng ORB. Chưa đưa lên FPGA.
+- **Phần ghép camera + IMU bằng C** (`c/ghep.c`, 02/01/2027), gồm cả lọc điểm sai. Giống Python trên cả ba bài (lệch chưa tới một phần tỉ cm). Mỗi hình: laptop 0,8 ms (Python 19 ms), ARM của PYNQ-Z1 trung bình 29 đến 33 ms, hình nặng nhất 146 ms. Mức trên KV260 là 20 ms, chưa đo được. Chi tiết: N5 trong `docs/ke-hoach-chi-tiet.md`.
 - **Khối C đầu tiên: đổi xám + làm mờ** (`c/xam_mo.c`, 01/01/2027). Giống hệt Python từng điểm (0/307.200 điểm lệch), thử thêm 7 loại ảnh khác cũng vậy.
   - Chạy: `wsl -d Lovot -- bash -c "gcc -O2 c/xam_mo.c -o /tmp/xam_mo_c && /tmp/xam_mo_c"`.
   - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms.
