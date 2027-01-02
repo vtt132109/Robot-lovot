@@ -49,7 +49,8 @@ Dự án **để học**. Bối cảnh đầy đủ: `docs/cuoc-tro-chuyen.md` (
   - Nhớ ít hình hơn thì kém hơn: 6 hình được 11,4 cm, 11 hình được 7,8 cm (2.500 hình đầu).
   - Hướng nghiêng lệch đáp án khoảng 2,5 độ gần như cố định. Nhóm OpenVINS cũng báo [hướng trong đáp án của bài này không chính xác](https://docs.openvins.com/gs-datasets.html), nên chưa chấm được phần hướng.
   - Riêng phần ghép: khoảng 14 ms mỗi hình trên laptop. Cộng theo dõi điểm thì hơn 100 ms, chưa chạy kịp 20 hình/giây.
-  - **Chưa chắc:** mới thử một bài, bay chậm. Robot bánh xe chạy thẳng đều sẽ khó hơn (mục Chưa chốt, encoder). Chưa có bước nhận lại chỗ cũ.
+  - **Thử thêm hai bài bay nhanh hơn (02/01/2027):** `V1_02_medium` 8,6 cm, `V1_03_difficult` 7,7 cm, không đổi thuật toán. Chạy: `python\ghep.py V1_02_medium`. Nhưng bay nhanh thì khớp giờ phải chặt hơn: bài khó lệch 5 ms là 18–24 cm, 10 ms là 65–71 cm, 20 ms thì hỏng. Bảng đầy đủ: N2 trong `docs/ke-hoach-chi-tiet.md`.
+  - **Chưa chắc:** mới thử ba bài trong cùng một phòng. Robot bánh xe chạy thẳng đều sẽ khó hơn (mục Chưa chốt, encoder). Chưa có bước nhận lại chỗ cũ.
 
 Cài lại từ đầu: `python -m venv .venv`, rồi `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Tải [`face_detection_yunet_2026may.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) vào `models/` (OpenCV 5 nên dùng bản này, không dùng bản `2023mar`), cùng [`face_recognition_sface_2021dec.onnx`](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). Chạy: `.venv\Scripts\python.exe python\tim_mat.py` (tương tự với `so_mat.py`, `dang_ky.py`, `nhan_dien.py`, `tu_nho.py`).
 
@@ -106,7 +107,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật: đã xong 02/01/2027, chạy trên board giống hệt Python, 3,24 ms (ARM 14,3 ms), 7,7% LUT. Từng bước và số đo: phần F của `docs/ke-hoach-chi-tiet.md`.
 3. Viết phần theo dõi điểm bằng KLT: đã xong (việc 10), gần đạt mức mỗi hình có ít nhất 100 điểm đã sống từ 11 hình.
 4. Tính vị trí chỉ bằng IMU, bắt đầu từ vị trí và độ lệch đúng của EuRoC: đã xong và đạt (việc 11). Mức đề ra là khoảng 2 cm sau 0,5 giây, 7 cm sau 1 giây.
-5. Ghép hai phần thành MSCKF: đã xong và đạt (việc 12), sai số 9,5 cm trên một bài. Mức đề ra là dưới 0,5 m.
+5. Ghép hai phần thành MSCKF: đã xong và đạt (việc 12), sai số 7,7 đến 9,5 cm trên ba bài. Mức đề ra là dưới 0,5 m.
 6. Thử mạng ở dạng số nguyên (INT8) bằng Python: đã xong (bước 1A-T). Thử nhận mặt với ảnh mặt thu nhỏ: đã xong (mục Cảm biến).
 
 - **Chưa biết có kịp giờ không:** tìm điểm, ghép, lọc trên laptop mất 28,4 ms. Nhân 20 như cách ước lượng ARM thì khoảng 570 ms, trong khi mức là 50 ms. Đây là code Python và ước lượng rất thô; phải viết bằng C rồi đo trên ARM mới biết.
@@ -204,7 +205,7 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
     | 8 bit, cân bằng kênh + bù trung bình | **85,3%** |
 
     Đổi thẳng bị hỏng vì các kênh trong một lớp to nhỏ chênh nhau hàng nghìn lần mà phải dùng chung một mức làm tròn. Hai cách sửa lấy từ [Data-Free Quantization](https://arxiv.org/abs/1906.04721), không cần train lại. Muốn mất ít hơn 6 điểm phần trăm thì phải train thêm một đoạn ở dạng 8 bit, chưa làm.
-- **Đang chạy từ 10:47 ngày 02/01/2027:** train 10 vòng trên VFace100K, khoảng 5 tiếng. Từng bước ở phần T của `docs/ke-hoach-chi-tiet.md`.
+- **Đã train 10 vòng trên VFace100K (02/01/2027, khoảng 5 tiếng):** nhận đúng **93,2%** (mạng cũ 91,2%), giả lập 8 bit còn 91,4% (mạng cũ 85,3%), ngưỡng 0,5 gọi đúng tên 130/144 (mạng cũ 118, SFace 140), nhầm 0/300 người lạ. File `models/mat_vface100k.onnx`. Đề xuất dùng mạng này cho KV260, chưa chốt. Bảng ở phần T của `docs/ke-hoach-chi-tiet.md`.
 - **5 người đóng vai người thân không phải là dữ liệu train.** Train cần bộ lớn có hàng nghìn người; mạng train trên ít người kém hơn hẳn (A7 tr. 6, 8).
 - Chỉ tự train phần embedding, vẫn tìm mặt bằng YuNet.
 - Cân nhắc bản dùng ReLU cho dễ đưa lên phần cứng: LFW 99,15% so với 99,28% (A5 tr. 7).
@@ -504,7 +505,7 @@ Nếu không đạt, thử theo thứ tự: giảm kích thước ảnh → gi�
 
 - Server của thầy (mượn lúc nào cũng được): thầy đã cho dùng 01/01/2027, đã vào được. Ubuntu 24.04, GPU TITAN RTX 24 GB, CPU 48 luồng, RAM 46 GB, ổ cứng trống 72 GB (02/01/2027). Đã cài PyTorch 2.9.1 và VFace10K trong thư mục riêng. Tài khoản có sẵn file của người khác: làm trong thư mục riêng, không đụng vào chúng.
 - Khi nào có KV260, khung và động cơ (hạn nộp: không có). Nếu tự mua KV260: MLAB (Hà Nội) 11,8 triệu chưa VAT, chưa gồm nguồn, phải hỏi còn hàng; DigiKey đang hết.
-- Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Đã tải và tách sẵn VFace100K trên server (4.161.743 ảnh, 99.955 người): 1 vòng hết 30,6 phút, vậy 10 vòng khoảng 5 tiếng, 40 vòng khoảng 20 tiếng. Mới chạy 1 vòng để đo giờ, chưa train thật. Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
+- Bộ ảnh để train: đang dùng VFace10K (ảnh máy tạo). Đã tải và tách sẵn VFace100K trên server (4.161.743 ảnh, 99.955 người): 1 vòng hết 30,6 phút, vậy 10 vòng khoảng 5 tiếng, 40 vòng khoảng 20 tiếng. Đã train thật 10 vòng. Kho code ghi MIT, trang chứa ảnh không ghi giấy phép riêng.
 - Encoder bánh xe: hỏi thầy động cơ được cấp có không. Với 1 camera + IMU, robot chạy thẳng đều hoặc cua đều thì không biết đúng quãng đường; thêm encoder thì biết được ([VINS on wheels](https://experts.umn.edu/en/publications/vins-on-wheels/)). Encoder không tốn cổng camera.
 - Loại vi điều khiển: chọn khi biết khung và động cơ được cấp.
 - Mức giảm độ chính xác chấp nhận được khi chuyển mạng sang INT8 (giả lập: 91,2% còn 85,3%).

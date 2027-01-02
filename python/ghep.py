@@ -17,6 +17,7 @@
 # đáp án chỉ dùng để chấm điểm và vẽ.
 #
 # Chạy:  .venv\Scripts\python.exe python\ghep.py
+# Thử bài khác thì thêm tên bài:  python\ghep.py V1_02_medium
 # Muốn thoát: bấm vào cửa sổ hình rồi nhấn phím q.
 
 import time   # đo thời gian

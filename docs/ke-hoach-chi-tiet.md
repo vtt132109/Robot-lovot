@@ -1,6 +1,6 @@
 # Kế hoạch chi tiết: train mạng mới, đưa khối đầu tiên lên FPGA, chọn camera, theo dõi điểm, IMU
 
-Viết 02/01/2027. [Đề xuất], Đã xong T1, T2, F1 đến F6, C1, C3, K1 đến K8. **Đang train (T3)**, bắt đầu 10:47. Hai phần chạy cùng lúc được: train chạy trên server, FPGA làm trên laptop.
+Viết 02/01/2027. [Đề xuất], Đã xong T1, T2, F1 đến F6, C1, C3, K1 đến K8. Đã xong T3 đến T7 (train từ 10:47 tới 15:41), T8 chờ người dùng đồng ý. Hai phần chạy cùng lúc được: train chạy trên server, FPGA làm trên laptop.
 
 ## Lịch chung
 
@@ -56,6 +56,21 @@ venv/bin/python python/train_mat.py --train data/vface100k --kiem-tra data/lfw-1
 | Hơn 91,2% ít nhất 2 điểm, không nhầm người lạ nhiều hơn, bản 8 bit không kém 85,3% | Đổi sang mạng mới |
 | Chênh dưới 2 điểm | Coi như ngang nhau, giữ mạng cũ |
 | Kém hơn hoặc bị sập | Giữ mạng cũ. Thử ghép hệ số 32 với `--chan 5` trên VFace10K, 7 vòng, khoảng 22 phút. Chưa train dài thêm |
+
+**Kết quả T3 đến T7 (02/01/2027):** mạng mới là `models/mat_vface100k.onnx`, mạng cũ giữ nguyên.
+
+| | SFace | Mạng cũ (VFace10K, 40 vòng) | Mạng mới (VFace100K, 10 vòng) |
+| --- | --- | --- | --- |
+| Nhận đúng, cho nhầm 1% | 98,5% | 91,2% | **93,2%** |
+| Sau khi đổi sang 8 bit (giả lập) | chưa thử | 85,3% | **91,4%** |
+| Gọi đúng tên, ngưỡng 0,5 | 140/144 | 118/144 | **130/144** |
+| Gọi đúng tên, ngưỡng 0,5, cộng thêm ảnh lật | 141/144 | 124/144 | **133/144** |
+| Nhầm người lạ nhóm B, ngưỡng 0,5 | 0/150 | 0/150 | 0/150 |
+| Nhầm người lạ nhóm B, ngưỡng chọn từ nhóm A | 0/150 | 6/150 | 5/150 |
+
+- Đủ cả ba điều kiện để đổi: hơn đúng 2 điểm, không nhầm người lạ nhiều hơn, bản 8 bit không kém 85,3%. **T8: đề xuất đổi sang mạng mới cho KV260**, chờ người dùng đồng ý.
+- Từ vòng 8 trở đi gần như không tăng nữa (93,2, 93,3, 93,2%), nên train thêm vòng chưa chắc có ích.
+- Ngưỡng nên giữ 0,5. Hạ xuống 0,405 thì đúng 141/144 nhưng nhầm 5/150 người lạ.
 
 **Khi nào dừng:** mạng bị sập, có người cần card, hoặc người dùng bảo. Mỗi vòng đều lưu, nên mất nhiều nhất khoảng 30 phút, rồi chạy lại đúng lệnh cũ thêm `--tiep-tuc`.
 
@@ -389,10 +404,10 @@ Dùng cổng Pmod, 8 chân tín hiệu. Cần 7 chân. Số chân là gợi ý, 
 | I2 | Nối với PYNQ-Z1, đọc thanh ghi 0x75 (tên chip). Dùng phần Pmod có sẵn của PYNQ, chưa viết mạch | Làm chung | Đọc ra 0x47, 1.000 lần không sai lần nào |
 | I3 | Để yên 5 phút, rồi lật 6 mặt, rồi xoay tay đúng 90 độ | Làm chung | Xem bảng "Đạt" bên dưới |
 | I4 | Để yên khoảng 2 giờ, đo nhiễu và độ trôi | Board tự chạy | Có 4 số thay cho `NHIEU_IMU` trong `ghep.py` (đang là số của IMU trong EuRoC) |
-| I5 | Viết khối đọc IMU, phát xung và ghi giờ bằng SystemC, thử với IMU giả lập | Claude, không cần có IMU | Không mất số đo nào trong 1 phút giả lập; giờ ghi đúng từng nhịp |
+| I5 | Viết khối đọc IMU, phát xung và ghi giờ bằng SystemC, thử với IMU giả lập | Đã xong 02/01/2027, kết quả ở N4 | Không mất số đo nào trong 1 phút giả lập; giờ ghi đúng từng nhịp |
 | I6 | Đưa khối đó lên FPGA của PYNQ-Z1 | Chỉ làm khi người dùng bảo | Chạy 10 phút, đủ 120.000 số đo; giờ theo FSY và theo INT lệch dưới 0,1 ms |
 | I7 | Bắt chặt IMU với camera trên một miếng cứng, nối dây kích | Làm chung, cần có camera | 10 phút đủ 12.000 hình, số hình bằng số xung |
-| I8 | Đo méo ống kính, và vị trí camera so với IMU, bằng [Kalibr](https://github.com/ethz-asl/kalibr/wiki/camera-imu-calibration) với tấm in ô vuông | Làm chung | Kalibr tự tính được độ lệch giờ; lệch dưới 5 ms và lần nào đo cũng gần giống nhau |
+| I8 | Đo méo ống kính, và vị trí camera so với IMU, bằng [Kalibr](https://github.com/ethz-asl/kalibr/wiki/camera-imu-calibration) với tấm in ô vuông | Làm chung | Kalibr tự tính được độ lệch giờ; lệch dưới 2 ms (siết lại sau N2) và lần nào đo cũng gần giống nhau |
 | I9 | Cầm đi một vòng trong phòng rồi về đúng chỗ cũ, chạy `ghep.py` | Làm chung | Chỗ về lệch dưới 2% quãng đường (mức tự đề ra) |
 | I10 | Chuyển sang KV260 | Khi có board | Giống kết quả I6 và I7. Xem sơ đồ mạch để biết cổng Pmod của KV260 chạy mấy vôn trước khi cắm |
 
@@ -457,6 +472,22 @@ Xong khi: có bảng so các mạng. Biến đổi ảnh hơn ít nhất 2 đi�
 
 Xong khi: biết sai số từng bài và vì sao hỏng. Mức đề ra: bài vừa dưới 50 cm. Bài khó chỉ để biết giới hạn.
 
+**Kết quả (02/01/2027): đạt, không bài nào hỏng.** Thuật toán giữ nguyên.
+
+| Sai số cả đường đi | V1_01 dễ, 58,6 m | V1_02 vừa, 75,9 m | V1_03 khó, 78,9 m |
+| --- | --- | --- | --- |
+| Bình thường | 9,5 cm | **8,6 cm** | **7,7 cm** |
+| Giờ lệch 5 ms | 7,2 cm* | 10,4 đến 11,0 cm | 17,9 đến 23,7 cm |
+| Giờ lệch 10 ms | chưa đo | 17,4 đến 17,6 cm | 65 đến 71 cm |
+| Giờ lệch 20 ms | 18,8 cm* | 13 m, hỏng | hỏng hẳn |
+| Bịt camera 3 giây, cứ 25 giây một lần | 11,2 cm* | 12,5 cm | 18,1 cm |
+| Chỉ còn 30% số điểm | chưa đo | 12,7 cm | 9,8 cm |
+
+- Dấu * là số của việc 12, đo trên 1.500 hình đầu (bình thường khoảng 6 cm), nên không so thẳng với hai cột bên phải.
+- Chỗ yếu nhất là lúc quay nhanh: quay khoảng 85 đến 130 độ/giây thì có lúc chỉ còn 1 đến 6 điểm sống từ 11 hình, nhưng vị trí vẫn không lệch thêm nhiều.
+- **Càng đi nhanh càng phải khớp giờ chặt.** Vì vậy bước I8 đổi mức từ dưới 5 ms thành dưới 2 ms.
+- Cả ba bài cùng một phòng, cùng một máy bay. Chưa thử robot bánh xe, phòng tối hay tường trơn.
+
 ### N3: khối tìm góc FAST
 
 Cách làm của FAST: nhìn 16 điểm trên vòng tròn quanh một điểm. Nếu có 9 điểm liền nhau đều sáng hơn, hoặc đều tối hơn, ít nhất 10 mức thì đó là góc.
@@ -483,6 +514,20 @@ Xong khi: ba bản ra giống hệt nhau, và sai số của việc 12 không qu
 Xong khi: 1 phút giả lập đủ 12.000 số đo và 1.200 xung, số đo giống hệt file gốc, giờ đúng từng nhịp, mọi lỗi cố tình đều bị phát hiện.
 
 Chỉ là giả lập theo datasheet. Có IMU thật vẫn phải thử lại từ đầu (bước I2).
+
+**Kết quả (02/01/2027): đạt** (`systemc/doc_imu.h` là phần sẽ thành mạch, `systemc/doc_imu.cpp` là IMU giả lập và bài thử). Chạy: `wsl -d Lovot -- bash -c "g++ -O2 systemc/doc_imu.cpp -o /tmp/doc_imu -lsystemc && /tmp/doc_imu"`.
+
+- 1 phút giả lập: đủ 12.000 số đo và 1.200 xung, mất 0, số đo giống hệt file, giờ đúng từng nhịp 10 ns.
+- Giờ theo chân INT và theo FSYNC lệch nhau nhiều nhất 0,93 phần triệu giây.
+- Đứt dây, nhầm chip, không ghi được cài đặt, IMU báo trễ hay im luôn: đều báo lỗi. ARM bận 100 ms thì không mất gì, bận 300 ms thì báo đúng 30 số đo bị mất (hàng đợi chứa 32 số, tức 160 ms).
+- Cố tình làm sai 19 chỗ trong code, bài thử bắt được cả 19.
+
+Phải đo bằng chip thật mới biết:
+
+- Giờ FSYNC có phải nhân thêm 32/30 không. Datasheet (mục 12.7) chỉ nói vậy với giờ trong FIFO. Nếu phải nhân mà quên thì lệch tới khoảng 0,3 ms, không đạt I6.
+- Xung chụp dài 100 phần triệu giây là tự chọn, phải xem camera cần bao nhiêu.
+- Xung tới gần như cùng lúc với số đo thì có thể bị ghép nhầm sang số đo bên cạnh.
+- Lỗi lúc khởi động thì khối dừng hẳn, chưa tự thử lại. Nhiễu rất ngắn trên dây SPI thì không phát hiện được.
 
 ### N5: phần ghép camera + IMU bằng C
 

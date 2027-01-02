@@ -69,7 +69,16 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
     - Chọn ngưỡng thấp hơn (0,378) thì mạng tự train đúng 142/144, nhưng nhầm 6/150 người lạ. SFace không bị vậy.
     - `python/doi_onnx.py` giờ đặt được tên file ra, để không ghi đè mạng cũ.
 18. **Thầy hỏi IMU 9 trục.** Có ICM-20948, thêm 3 trục la bàn. Nhưng OpenVINS, VINS-Mono, S-MSCKF, ORB-SLAM3 và Basalt đều chỉ dùng 6 trục, nên đề xuất ICM-42688-P. **Thầy đã chọn con này.** Đã lập kế hoạch 10 bước, từ mua tới ghép với camera (phần I của `docs/ke-hoach-chi-tiet.md`). Chưa mua.
-19. **Tách riêng 6 việc làm được khi chưa có IMU và camera** (phần N của `docs/ke-hoach-chi-tiet.md`): thử mạng mới, thử bài bay nhanh hơn, khối tìm góc FAST, khối đọc IMU giả lập, phần ghép bằng C, nhận lại chỗ cũ. Chưa bắt đầu.
+19. **Tách riêng 6 việc làm được khi chưa có IMU và camera** (phần N của `docs/ke-hoach-chi-tiet.md`): thử mạng mới, thử bài bay nhanh hơn, khối tìm góc FAST, khối đọc IMU giả lập, phần ghép bằng C, nhận lại chỗ cũ.
+20. **Thử phần ghép camera + IMU với hai bài bay nhanh hơn** (N2): bài vừa lệch 8,6 cm trên 75,9 m, bài khó 7,7 cm trên 78,9 m. Không phải sửa thuật toán. `python/ghep.py` giờ gõ thêm tên bài là chạy được
+    - Bay nhanh thì giờ camera và IMU phải khớp chặt hơn: bài khó lệch 5 ms thì 18 đến 24 cm, 10 ms thì 65 đến 71 cm, 20 ms thì hỏng hẳn. Vì vậy camera có dây kích chụp là cần.
+21. **Train xong mạng nhận mặt trên VFace100K** (10 vòng, khoảng 5 tiếng trên server): nhận đúng **93,2%**, mạng cũ 91,2%, SFace 98,5%
+    - Đổi sang 8 bit chỉ còn mất khoảng 2 điểm (91,4%), mạng cũ mất 6 điểm.
+    - Gọi tên 5 người công khai, ngưỡng 0,5: đúng 130/144, mạng cũ 118/144, không nhầm ai trong 300 người lạ. Cộng thêm ảnh lật thì 133/144.
+22. **Khối đọc IMU và phát xung chụp bằng SystemC** (`systemc/doc_imu.h`, `systemc/doc_imu.cpp`), thử với IMU giả lập theo datasheet
+    - 1 phút giả lập: đủ 12.000 số đo và 1.200 xung chụp, không mất gì, giờ đúng từng nhịp.
+    - Đứt dây, nhầm chip, IMU báo trễ, ARM bận quá lâu: khối đều báo lỗi. Chưa thử với chip thật.
+23. **Đang train lại VFace10K, 40 vòng, có biến đổi ảnh** trên server, từ 15:49, khoảng 2 tiếng. Mọi cài đặt khác giống lần được 91,2%.
 
 ### Vướng mắc và cách xử lý
 

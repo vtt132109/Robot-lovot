@@ -8,7 +8,7 @@
 # Chạy:  .venv\Scripts\python.exe python\tim_diem.py
 # Muốn thoát: bấm vào cửa sổ hình rồi nhấn phím q.
 
-import sys    # dừng chương trình và báo lỗi
+import sys    # đọc tên bài gõ sau lệnh, dừng chương trình và báo lỗi
 import time   # đo thời gian
 
 import cv2    # OpenCV, thư viện xử lý ảnh
@@ -16,7 +16,10 @@ import cv2    # OpenCV, thư viện xử lý ảnh
 from tim_mat import THU_MUC_DU_AN, XANH_LA   # dùng lại 2 thứ đã có ở việc 1
 
 
-THU_MUC_HINH = THU_MUC_DU_AN / "data" / "euroc" / "V1_01_easy" / "mav0" / "cam0" / "data"
+# Gõ thêm tên bài ở cuối lệnh, như V1_02_medium, thì chạy bài đó. Không gõ thì chạy bài dễ.
+# sys.argv là những gì gõ sau chữ python: số 0 là tên file này, số 1 là tên bài.
+TEN_BAI = sys.argv[1] if len(sys.argv) > 1 else "V1_01_easy"
+THU_MUC_HINH = THU_MUC_DU_AN / "data" / "euroc" / TEN_BAI / "mav0" / "cam0" / "data"
 SO_DIEM = 500     # lấy tối đa 500 điểm mỗi hình, đúng mức ghi trong plan
 SO_UNG_VIEN = 4000   # lúc đầu tìm dư ra chừng này điểm, rồi mới chọn lại
 SO_COT, SO_HANG = 8, 5   # chia hình thành 8 x 5 = 40 ô
