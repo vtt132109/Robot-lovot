@@ -63,12 +63,13 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
     - Đã chốt: dò điểm ở FPGA, thu nhỏ hình ở ARM, giữ bản C để đối chiếu.
 16. **Biến đổi ảnh khi train** (`python/train_mat.py`, thêm `--bien-doi`): cắt lệch, làm mờ, đổi sáng, che một ô. Mỗi kiểu gặp ở 1/5 số ảnh
     - Rà lại thì thấy một lỗi: làm tối ảnh thì chỗ tối nhất lại sáng lên. Đã sửa.
-    - Đang train thử trên laptop, chưa biết có giúp tăng điểm không. Chưa chạy trên server.
+    - Train thử trên laptop với bộ nhỏ LFW, 50 vòng: không biến đổi 39,2% và 37,6%, có biến đổi **49,9% và 50,0%** (chạy hai cặp). Chưa thử với bộ lớn trên server.
 17. **Lệnh thử mạng nhận mặt** (`python/thu_mang.py`): gọi tên 5 người công khai trên 144 ảnh, thêm 300 người lạ, luôn so với SFace
     - Ngưỡng 0,5: SFace đúng 140/144, mạng tự train 40 vòng 118/144. Cộng thêm ảnh lật thì mạng tự train được 124/144. Nhóm người lạ dùng để chấm: cả hai không nhầm ai.
     - Chọn ngưỡng thấp hơn (0,378) thì mạng tự train đúng 142/144, nhưng nhầm 6/150 người lạ. SFace không bị vậy.
     - `python/doi_onnx.py` giờ đặt được tên file ra, để không ghi đè mạng cũ.
-18. **Thầy hỏi IMU 9 trục.** Có ICM-20948, thêm 3 trục la bàn. Nhưng OpenVINS, VINS-Mono, S-MSCKF, ORB-SLAM3 và Basalt đều chỉ dùng 6 trục, nên vẫn nghiêng về ICM-42688-P. Chờ thầy chọn.
+18. **Thầy hỏi IMU 9 trục.** Có ICM-20948, thêm 3 trục la bàn. Nhưng OpenVINS, VINS-Mono, S-MSCKF, ORB-SLAM3 và Basalt đều chỉ dùng 6 trục, nên đề xuất ICM-42688-P. **Thầy đã chọn con này.** Đã lập kế hoạch 10 bước, từ mua tới ghép với camera (phần I của `docs/ke-hoach-chi-tiet.md`). Chưa mua.
+19. **Tách riêng 6 việc làm được khi chưa có IMU và camera** (phần N của `docs/ke-hoach-chi-tiet.md`): thử mạng mới, thử bài bay nhanh hơn, khối tìm góc FAST, khối đọc IMU giả lập, phần ghép bằng C, nhận lại chỗ cũ. Chưa bắt đầu.
 
 ### Vướng mắc và cách xử lý
 

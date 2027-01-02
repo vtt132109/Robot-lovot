@@ -193,7 +193,7 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
 
     Ngưỡng 0,42 chọn trên chính 300 người lạ này nên số có phần đẹp hơn thật. Ngưỡng dùng thật chưa chốt. `nhan_dien.py` và `tu_nho.py` vẫn dùng SFace.
   - **Lệnh so các mạng (02/01/2027):** `python/thu_mang.py <file .onnx>`, gọi tên 5 người công khai và 300 người lạ, luôn có SFace. Nhóm người lạ A để chọn ngưỡng, nhóm B để chấm.
-  - **Biến đổi ảnh khi train:** `train_mat.py --bien-doi`, mặc định tắt. Chưa biết có tăng điểm không.
+  - **Biến đổi ảnh khi train:** `train_mat.py --bien-doi`, mặc định tắt. Thử trên bộ nhỏ LFW, 50 vòng, hai cặp: 37,6–39,2% lên 49,9–50,0%. Chưa thử trên VFace10K.
   - **Thử 8 bit (`python/thu_int8.py`, 02/01/2027):** giả lập cách làm tròn của DPU trên mạng 40 vòng, chưa chạy DPU thật.
 
     | Dạng của mạng | Nhận đúng (cho nhầm 1%) |
@@ -387,7 +387,7 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 
   - Vậy với OV9281 đen trắng thì 2 m vẫn nhận được, xa hơn khoảng 2,5 m thì kém nhanh. Không gọi sai tên ai ở mọi cỡ.
   - **Đây là mức đẹp nhất:** ảnh thu nhỏ từ ảnh nét, đủ sáng. Camera thật có nhòe, nhiễu, thiếu sáng nên sẽ kém hơn; phải thử lại bằng camera thật.
-  - IMU [Đề xuất, 02/01/2027]: module ICM-42688-P loại 8 chân, có chân INT và FSY, khoảng 235.000 đ. Cùng một xung kích đi vào camera và chân FSY thì IMU tự ghi được lúc chụp. Bảng so sánh ở phần C của `docs/ke-hoach-chi-tiet.md`. Chưa mua.
+  - IMU **[Chốt, thầy chọn 02/01/2027]**: module ICM-42688-P loại 8 chân, có chân INT và FSY, khoảng 235.000 đ. Cùng một xung kích đi vào camera và chân FSY thì IMU tự ghi được lúc chụp. Bảng so sánh ở phần C, các bước làm ở phần I của `docs/ke-hoach-chi-tiet.md`. Chưa mua.
   - Một luồng hình chia hai đường: bản thu nhỏ cho tự đi, bản đủ cỡ để cắt mặt.
   - Tự tính: góc 70 độ, mặt rộng 15 cm, đứng cách 2 m thì mặt rộng khoảng 69 điểm ảnh ở hình rộng 1280, chỉ 34 ở hình rộng 640. Mạng nhận mặt cần ảnh 112×112, nên phải cắt mặt từ hình lớn.
   - Góc càng rộng càng tốt cho tự đi nhưng mặt càng nhỏ.

@@ -1,4 +1,4 @@
-# Kế hoạch chi tiết: train mạng mới, đưa khối đầu tiên lên FPGA, chọn camera, theo dõi điểm
+# Kế hoạch chi tiết: train mạng mới, đưa khối đầu tiên lên FPGA, chọn camera, theo dõi điểm, IMU
 
 Viết 02/01/2027. [Đề xuất], Đã xong T1, T2, F1 đến F6, C1, C3, K1 đến K8. **Đang train (T3)**, bắt đầu 10:47. Hai phần chạy cùng lúc được: train chạy trên server, FPGA làm trên laptop.
 
@@ -158,7 +158,7 @@ Cần: chụp cả hình cùng lúc (global shutter), cắm USB, ít nhất 1280
 - Dây kích: bên ngoài gửi một xung thì camera mới chụp. Để FPGA phát xung này thì biết đúng lúc chụp, khớp giờ với IMU. Việc 12 cho thấy lệch 20 ms là sai số tăng từ khoảng 6 lên 18,8 cm.
 - **[Chốt, thầy quyết 02/01/2027]** Chọn mẫu có dây kích chụp.
 
-**IMU đi cùng [Đề xuất]: module ICM-42688-P, loại 8 chân có chữ INT và FSY.** Giá tra 02/01/2027, chưa gồm phí giao.
+**IMU đi cùng [Chốt, thầy chọn 02/01/2027]: module ICM-42688-P, loại 8 chân có chữ INT và FSY.** Các bước làm ở phần I. Giá tra 02/01/2027, chưa gồm phí giao.
 
 | IMU | Giá | Nhiễu đo xoay (càng thấp càng tốt) | Nhiễu gia tốc | Chân nhận xung chụp |
 | --- | --- | --- | --- | --- |
@@ -167,7 +167,7 @@ Cần: chụp cả hình cùng lúc (global shutter), cắm USB, ít nhất 1280
 | ICM-20948 | 380.000 đ (IC Đây Rồi) | 0,015 | 230 | Chip có FSYNC, chưa kiểm tra module |
 | BMI088 | 393.823 đ (Shopee) | 0,014 | 175 đến 230, hai tài liệu của hãng ghi khác nhau | Chưa thấy tài liệu nói rõ. Chịu rung tốt |
 
-- Thầy hỏi loại 9 trục (02/01/2027): trong bảng chỉ ICM-20948 có, thêm 3 trục la bàn. OpenVINS, VINS-Mono, S-MSCKF, ORB-SLAM3 và Basalt đều chỉ nhận con quay và gia tốc (6 trục). Trong nhà từ trường bị lệch. Vẫn đề xuất ICM-42688-P, chờ thầy chọn.
+- Thầy hỏi loại 9 trục (02/01/2027): trong bảng chỉ ICM-20948 có, thêm 3 trục la bàn. OpenVINS, VINS-Mono, S-MSCKF, ORB-SLAM3 và Basalt đều chỉ nhận con quay và gia tốc (6 trục). Trong nhà từ trường bị lệch. Thầy đã chọn ICM-42688-P.
 - FSYNC ghi lại khoảng thời gian từ lúc xung lên tới lần đo gần nhất (datasheet ICM-42688-P, mục 14.19). Nối một xung vào cả camera lẫn chân này thì khớp được giờ.
 - Chip rời trên mạng giá 190.000 đến 760.000 đ, có chỗ đắt hơn cả module, nên module rẻ có thể dùng chip không chuẩn. Nhận hàng thì đọc thanh ghi WHO_AM_I (địa chỉ 0x75), phải ra 0x47, rồi đo nhiễu lúc đứng yên.
 - Cần loại có đủ chân CS, SCK, SDI, SDO (SPI), INT và FSY. Dùng điện 3,3 V.
@@ -331,6 +331,177 @@ ARM của PYNQ-Z1 yếu hơn ARM của KV260, nên số đo ở K7 chỉ cho bi�
 
 **Thời gian:** khoảng 1 đến 1,5 giờ nếu thuận lợi, lâu nhất là K1 và K2 vì phải chạy lại việc 12 nhiều lần. K7 cần board đang bật, không cần đăng nhập Jupyter. Nếu train xong giữa chừng thì làm T5 đến T8 trước rồi quay lại.
 
+## Phần I: IMU ICM-42688-P, từ lúc mua tới lúc ghép với camera
+
+Lập 02/01/2027. **[Chốt, thầy chọn 02/01/2027] IMU là ICM-42688-P.** Chưa mua. Các bước bên dưới là [Đề xuất], chưa viết code.
+
+**Mục đích:** có số đo xoay và gia tốc 200 lần/giây, và biết chính xác mỗi hình được chụp lúc nào. Việc 12 cho thấy giờ lệch 5 ms thì sai 7,2 cm, lệch 20 ms thì sai 18,8 cm, nên khớp giờ là phần quan trọng nhất.
+
+### Cách khớp giờ
+
+```
+            ┌── xung 20 lần/giây ──> dây kích của camera ──> camera chụp
+FPGA ───────┤
+(1 đồng hồ) └── cùng xung đó ──────> chân FSY của IMU ──> IMU tự ghi xung tới lúc nào
+     ^
+     └───── chân INT của IMU báo "có số đo mới", 200 lần/giây
+```
+
+- **Cách chính:** FPGA có một đồng hồ đếm. Mỗi lần gửi xung chụp và mỗi lần chân INT báo thì ghi lại số đếm. Hai thứ cùng một đồng hồ nên so được với nhau.
+- **Cách kiểm tra lại:** chân FSY. IMU tự đo từ lúc xung lên tới lần đo gần nhất, mịn tới 1 phần triệu giây (datasheet, mục 14.19 và 14.20). Hai cách phải ra gần cùng một số.
+- Giờ của hình là lúc gửi xung cộng nửa thời gian mở sáng, vì camera gom ánh sáng suốt khoảng đó. Vì vậy phải chỉnh tay độ sáng, không để tự động.
+- Hình đi qua USB tới trễ, nên ghép hình với xung theo thứ tự. Rớt một hình là lệch hết phía sau, nên phải đếm số hình và số xung, và bỏ hình tới trễ bất thường.
+
+### Nối dây
+
+Dùng cổng Pmod, 8 chân tín hiệu. Cần 7 chân. Số chân là gợi ý, chọn theo [tài liệu PYNQ](https://pynq.readthedocs.io/en/latest/pynq_libraries/pmod.html): chân 0, 1, 4, 5 tự kéo xuống 0 khi để trống, chân 2, 3, 6, 7 tự kéo lên 1.
+
+| Chân Pmod | Nối với | Để làm gì |
+| --- | --- | --- |
+| 0 | SCK của IMU | Nhịp truyền |
+| 1 | SDI của IMU | Board gửi lệnh cho IMU |
+| 6 | SDO của IMU | IMU gửi số đo về |
+| 2 | CS của IMU | Chọn IMU. Kéo lên 1 thì IMU không nghe nhầm lúc board mới bật |
+| 3 | INT của IMU | Báo có số đo mới |
+| 5 | FSY của IMU | Nhận xung chụp |
+| 4 | Dây kích của camera | Ra lệnh chụp |
+| 3,3 V và GND | VCC và GND của IMU, GND của camera | Nguồn. **Không cắm vào 5 V** |
+
+- Tài liệu PYNQ ghi cổng Pmod chạy 3,3 V. IMU chịu 1,71 đến 3,6 V, nên nối thẳng được nếu module không có mạch đổi điện riêng.
+- **Chưa biết dây kích của camera cần bao nhiêu vôn.** Chưa có câu trả lời của shop thì không nối dây này.
+- KV260 chỉ có [1 cổng Pmod](https://docs.amd.com/r/en-US/ug1089-kv260-starter-kit/Interfaces), dùng 7 chân thì còn 1. Động cơ và encoder phải đi đường khác, như một mạch nhỏ cắm USB.
+
+### Cài đặt IMU
+
+| Mục | Chọn | Vì sao |
+| --- | --- | --- |
+| Cách nối | SPI, bắt đầu 1 MHz | Chip chịu tới 24 MHz, nhưng dây cắm tay dài thì chậm cho chắc |
+| Số lần đo | 200 lần/giây | Giống EuRoC, nên `ghep.py` không phải đổi |
+| Khoảng đo | 500 độ/giây và 4 g | Robot đi chậm, khoảng nhỏ thì số mịn hơn |
+| Lọc | để mặc định, khoảng 100 Hz | Không cần chỉnh lúc đầu |
+| Chân số 9 của chip | FSYNC, thanh ghi INTF_CONFIG5 | Mặc định chân này là INT2, không bật thì không nhận xung |
+
+### Từng bước
+
+| # | Việc | Ai làm | Xong khi |
+| --- | --- | --- | --- |
+| I1 | Hỏi shop rồi mua 1 module (câu hỏi ở dưới), kèm dây cắm cái-đực | Người dùng | Có module, đã hàn chân |
+| I2 | Nối với PYNQ-Z1, đọc thanh ghi 0x75 (tên chip). Dùng phần Pmod có sẵn của PYNQ, chưa viết mạch | Làm chung | Đọc ra 0x47, 1.000 lần không sai lần nào |
+| I3 | Để yên 5 phút, rồi lật 6 mặt, rồi xoay tay đúng 90 độ | Làm chung | Xem bảng "Đạt" bên dưới |
+| I4 | Để yên khoảng 2 giờ, đo nhiễu và độ trôi | Board tự chạy | Có 4 số thay cho `NHIEU_IMU` trong `ghep.py` (đang là số của IMU trong EuRoC) |
+| I5 | Viết khối đọc IMU, phát xung và ghi giờ bằng SystemC, thử với IMU giả lập | Claude, không cần có IMU | Không mất số đo nào trong 1 phút giả lập; giờ ghi đúng từng nhịp |
+| I6 | Đưa khối đó lên FPGA của PYNQ-Z1 | Chỉ làm khi người dùng bảo | Chạy 10 phút, đủ 120.000 số đo; giờ theo FSY và theo INT lệch dưới 0,1 ms |
+| I7 | Bắt chặt IMU với camera trên một miếng cứng, nối dây kích | Làm chung, cần có camera | 10 phút đủ 12.000 hình, số hình bằng số xung |
+| I8 | Đo méo ống kính, và vị trí camera so với IMU, bằng [Kalibr](https://github.com/ethz-asl/kalibr/wiki/camera-imu-calibration) với tấm in ô vuông | Làm chung | Kalibr tự tính được độ lệch giờ; lệch dưới 5 ms và lần nào đo cũng gần giống nhau |
+| I9 | Cầm đi một vòng trong phòng rồi về đúng chỗ cũ, chạy `ghep.py` | Làm chung | Chỗ về lệch dưới 2% quãng đường (mức tự đề ra) |
+| I10 | Chuyển sang KV260 | Khi có board | Giống kết quả I6 và I7. Xem sơ đồ mạch để biết cổng Pmod của KV260 chạy mấy vôn trước khi cắm |
+
+I2 đến I4 chỉ cần IMU, không phải chờ camera. I5 làm được ngay, không cần món nào.
+
+### Đạt ở bước I3
+
+Nhiễu tự tính từ datasheet, với mức lọc 100 Hz.
+
+| Thử | Phải ra |
+| --- | --- |
+| Để yên, số đo xoay nhảy bao nhiêu | khoảng 0,03 độ/giây. Quá 0,06 thì nghi chip không chuẩn |
+| Để yên, số đo gia tốc nhảy bao nhiêu | khoảng 0,007 m/s². Quá 0,014 thì nghi |
+| Lật 6 mặt | Trục hướng lên ra khoảng +9,8, hướng xuống khoảng -9,8 m/s² |
+| Xoay 90 độ, cộng dồn số đo xoay | 89 đến 91 độ, sau khi trừ độ lệch lúc đứng yên |
+
+### Câu hỏi cho shop
+
+> Shop ơi module ICM-42688-P này có đúng chip ICM-42688-P không, có chân FSY (FSYNC) và INT ra ngoài không ạ? Chân FSY có nối thẳng vào chân 9 của chip không? Module chạy 3,3 V được không, có mạch đổi điện trên đó không? Đã hàn sẵn chân cắm chưa ạ?
+
+### Chỗ dễ vướng
+
+| Chỗ | Cách xử lý |
+| --- | --- |
+| Đọc ra 0x00 hoặc 0xFF | Xem lại CS, SDI và SDO có cắm ngược không, hạ nhịp xuống 100 kHz |
+| Chân FSY không nối vào chip | Vẫn làm được bằng cách chính (đồng hồ FPGA và chân INT), chỉ mất phần kiểm tra lại |
+| Động cơ làm IMU rung | Lót cao su dưới cả miếng gắn camera và IMU, không lót riêng IMU |
+| IMU lỏng so với camera | Phải đo lại I8 mỗi lần tháo ra |
+| Driver có sẵn của Linux | [Có hỗ trợ ICM-42688](https://raw.githubusercontent.com/torvalds/linux/master/drivers/iio/imu/inv_icm42600/inv_icm42600_core.c), nhưng chưa thấy phần FSYNC trong file chính, nên không dựa vào nó để khớp giờ |
+
+## Phần N: việc làm được khi chưa có IMU và camera
+
+Lập 02/01/2027. [Đề xuất], chưa bắt đầu, trừ N1 đang chờ train xong. Chỉ cần laptop, server và dữ liệu đã tải sẵn. Việc nào đo trên ARM thì cần thêm PYNQ-Z1. Xếp phần rủi ro lên trước.
+
+| # | Việc | Ra được gì | Cần thêm |
+| --- | --- | --- | --- |
+| N1 | Thử mạng VFace100K, rồi train bản có biến đổi ảnh | Biết dùng mạng nào | Server |
+| N2 | Thử phần ghép camera + IMU với bài bay nhanh hơn | Biết thuật toán có chịu được khi khó hơn không | |
+| N3 | Khối tìm góc FAST: Python → SystemC → C | Khối trước của KLT | PYNQ-Z1 để đo ARM |
+| N4 | Khối đọc IMU và phát xung chụp (bước I5) | Có IMU là thử được ngay | |
+| N5 | Viết phần ghép camera + IMU bằng C | Biết ARM có kịp 20 ms không | PYNQ-Z1 để đo ARM |
+| N6 | Nhận lại chỗ cũ bằng Python | Robot tự sửa sai số khi về chỗ từng đi | |
+
+Phải chờ hàng: I2 đến I4 (cần IMU), I7 đến I9 và C5 (cần camera), I10 (cần KV260). Đưa khối nào lên FPGA cũng chờ người dùng bảo.
+
+### N1: mạng nhận mặt
+
+1. Server train xong thì lấy mạng về, đổi sang `.onnx` bằng tên mới, mạng cũ giữ nguyên.
+2. Chạy `thu_mang.py`: gọi tên 5 người công khai, 300 người lạ, so với SFace và mạng cũ.
+3. Chạy `thu_int8.py` để biết mất bao nhiêu điểm khi đổi sang số 8 bit.
+4. Chọn mạng theo bảng ở phần T.
+5. Card trống thì train lại VFace10K 40 vòng có `--bien-doi`, khoảng 2 tiếng, so với 91,2% của lần không biến đổi.
+
+Xong khi: có bảng so các mạng. Biến đổi ảnh hơn ít nhất 2 điểm thì mới dùng cho bộ lớn.
+
+### N2: thử bài bay nhanh hơn
+
+1. Giải nén `V1_02_medium` và `V1_03_difficult` từ file `vicon_room1.zip` đã có, không tải thêm.
+2. Cho `ghep.py` chọn được bài, không đổi thuật toán.
+3. Chạy cả hai bài, ghi sai số và số điểm theo dõi được.
+4. Bài nào lệch nhiều thì tìm đúng đoạn hỏng, xem do mất điểm, do quay nhanh hay do lúc khởi động.
+
+Xong khi: biết sai số từng bài và vì sao hỏng. Mức đề ra: bài vừa dưới 50 cm. Bài khó chỉ để biết giới hạn.
+
+### N3: khối tìm góc FAST
+
+Cách làm của FAST: nhìn 16 điểm trên vòng tròn quanh một điểm. Nếu có 9 điểm liền nhau đều sáng hơn, hoặc đều tối hơn, ít nhất 10 mức thì đó là góc.
+
+1. **Python:** tự viết FAST bằng số nguyên. So với OpenCV xem có ra cùng các điểm không.
+2. Chỉ giữ điểm rõ nhất trong ô 3×3 và chia hình thành 40 ô, mỗi ô vài điểm, để điểm trải đều.
+3. Thay bộ ORB đang dùng trong `theo_doi.py` bằng FAST này, chạy lại việc 12. Đang dùng ORB là 9,5 cm.
+4. **SystemC:** hình đi qua từng điểm một, mạch chỉ nhớ 7 dòng. Ước lượng 752×480 điểm, mỗi nhịp 1 điểm, ở 100 MHz là khoảng 3,6 ms.
+5. So SystemC với Python: hình thật, hình một màu, hình kẻ sọc, hình ngẫu nhiên. Cố tình làm sai vài chỗ xem bài thử có bắt được không.
+6. **C:** viết lại bằng C, so với Python, đo trên laptop và ARM.
+
+Xong khi: ba bản ra giống hệt nhau, và sai số của việc 12 không quá 11 cm.
+
+### N4: khối đọc IMU và phát xung chụp
+
+1. Viết IMU giả lập: trả lời qua SPI như chip thật, 200 số đo mỗi giây, lấy số từ file IMU của EuRoC.
+2. Viết bộ nói chuyện SPI: gửi địa chỉ, nhận số về. Thử đầu tiên là đọc tên chip, phải ra 0x47.
+3. Viết phần khởi động: bật đo, chọn 200 lần/giây, bật chân FSYNC.
+4. Viết phần ghi giờ: một đồng hồ đếm, ghi số đếm mỗi khi IMU báo có số mới.
+5. Viết phần phát xung chụp 20 lần/giây, ghi số đếm của từng xung.
+6. Viết hàng đợi để ARM lấy số đo ra, kèm giờ. ARM lấy chậm thì phải báo mất, không im lặng.
+7. Thử lỗi: rút dây (toàn 0 hoặc toàn 1), IMU báo trễ, ARM bận 100 ms.
+
+Xong khi: 1 phút giả lập đủ 12.000 số đo và 1.200 xung, số đo giống hệt file gốc, giờ đúng từng nhịp, mọi lỗi cố tình đều bị phát hiện.
+
+Chỉ là giả lập theo datasheet. Có IMU thật vẫn phải thử lại từ đầu (bước I2).
+
+### N5: phần ghép camera + IMU bằng C
+
+1. Đo từng phần của `ghep.py` xem phần nào tốn giờ nhất.
+2. Viết bằng C: cộng dồn IMU, rồi phần sửa bằng camera, rồi lọc điểm sai (RANSAC).
+3. So từng phần với Python, sau đó so cả đường đi.
+4. Đo trên ARM của PYNQ-Z1.
+
+Xong khi: cả đường đi lệch bản Python dưới 1 cm, và có thời gian thật trên ARM. Mức cho phép trên KV260 là 20 ms mỗi hình.
+
+### N6: nhận lại chỗ cũ
+
+1. Cứ một đoạn lại nhớ một hình, kèm 500 điểm ORB và vị trí lúc đó.
+2. Hình mới thì tìm hình cũ giống nhất, lọc lại bằng RANSAC của việc 8.
+3. Khớp chắc thì kéo vị trí về, không khớp thì bỏ qua.
+4. Chấm bằng đáp án của EuRoC: số lần nhận đúng, nhận nhầm, và sai số trước và sau.
+
+Xong khi: không nhận nhầm chỗ nào, và sai số không tăng. Nhận nhầm tệ hơn không nhận ra, vì nó kéo robot sang chỗ sai.
+
 ## Không làm trong đợt này
 
-Khối đổi cỡ và FAST trên FPGA; train ở dạng 8 bit; đổi chương trình webcam sang mạng mới.
+Khối đổi cỡ và FAST trên FPGA (bản SystemC và C của FAST nằm ở N3); train ở dạng 8 bit; đổi chương trình webcam sang mạng mới.
