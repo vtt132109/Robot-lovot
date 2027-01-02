@@ -103,7 +103,7 @@ Thứ tự việc trên laptop trong lúc chờ phần cứng [Đề xuất]:
 **Thứ tự làm tiếp [Đề xuất, 02/01/2027]:** làm phần rủi ro trước, chưa mài kỹ thêm các khối nhỏ.
 
 1. Chọn cách train không bị sập, rồi train đủ vòng: đã xong 02/01/2027 (bước 1A-T).
-2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật. Đã có file nạp (02/01/2027), chưa chạy trên board. Từng bước và số đo: phần F của `docs/ke-hoach-chi-tiet.md`.
+2. Đưa khối đổi xám + làm mờ lên FPGA của PYNQ-Z1 bằng HLS, đo tài nguyên và thời gian thật: đã xong 02/01/2027, chạy trên board giống hệt Python, 3,24 ms (ARM 14,3 ms), 7,7% LUT. Từng bước và số đo: phần F của `docs/ke-hoach-chi-tiet.md`.
 3. Viết phần theo dõi điểm bằng KLT: đã xong (việc 10), gần đạt mức mỗi hình có ít nhất 100 điểm đã sống từ 11 hình.
 4. Tính vị trí chỉ bằng IMU, bắt đầu từ vị trí và độ lệch đúng của EuRoC: đã xong và đạt (việc 11). Mức đề ra là khoảng 2 cm sau 0,5 giây, 7 cm sau 1 giây.
 5. Ghép hai phần thành MSCKF: đã xong và đạt (việc 12), sai số 9,5 cm trên một bài. Mức đề ra là dưới 0,5 m.
@@ -264,6 +264,14 @@ Chỉ là hướng sau này. **Với thầy vẫn làm trên KV260.** Giá tra l
   - Nặng nhất là embedding: với B512 là 37,8 trong 68,9 ms.
   - **Chưa tính:** đọc camera, Linux, và phần SLAM chạy cùng lúc. Trong bài S04 tr. 10, phần ngoài mạng chiếm 133 trong 206 ms, nên số thật có thể cao hơn nhiều.
   - File `.h` chứa khối dùng chung (`chung.h`, `doi_co.h`, `gia_lap.h`), file `.cpp` là chương trình chạy.
+- **Phần tự đi bằng SystemC: thu nhỏ hình và dò điểm KLT** (`systemc/thu_nho.cpp`, `systemc/klt.cpp`, 02/01/2027). Giống hệt bản Python số nguyên (`python/klt_nguyen.py`), 562 điểm, 0 số lệch. Dữ liệu mẫu tạo bằng `python/do_klt.py`.
+  - Bản số nguyên chạy cả việc 12 sai 9,3 cm (bản cũ 9,5 cm), dời nhiều nhất 10 lần, dừng ở 0,03 điểm ảnh. `theo_doi.py` vẫn dùng bản cũ.
+  - Ước lượng cho 200 điểm ở 200 MHz, 8 điểm ảnh mỗi nhịp, làm xen kẽ 3 điểm: 2,1 đến 2,5 ms, xấu nhất 4,1 ms (mức 5 ms). Một điểm ảnh mỗi nhịp thì khoảng 20 ms, không kịp.
+  - Bản C (`c/klt.c`) cũng giống hệt Python. 200 điểm: laptop 4,0 đến 4,6 ms, ARM của PYNQ-Z1 108 đến 123 ms (OpenCV trên ARM đó 294 đến 401 ms). Biên dịch phải có `-ffp-contract=off`, không thì ARM của KV260 có thể ra lệch Python.
+  - **Đã chạy trên FPGA của PYNQ-Z1** (`hls/klt.cpp`, `pynq/thu_klt.ipynb`): giống hệt Python 150/150 lần, **4,1 đến 5,5 ms** ở 100 MHz, chiếm 45% LUT, 78% DSP. Bản C dùng 2 nhân ARM: 48 đến 62 ms.
+  - Cho chip KV260: kịp 200 MHz, 24.535 LUT (21%), 165 DSP (13%), ước 2,1 đến 2,7 ms. Cộng DPU B4096 thì khoảng 65% LUT, 70% DSP.
+  - **[Chốt, 02/01/2027]** Dò điểm ở FPGA, thu nhỏ hình ở ARM (3,7 ms trên PYNQ-Z1), giữ bản C để đối chiếu.
+  - Bảng đầy đủ: phần K của `docs/ke-hoach-chi-tiet.md`.
 - **Khối C đầu tiên: đổi xám + làm mờ** (`c/xam_mo.c`, 01/01/2027). Giống hệt Python từng điểm (0/307.200 điểm lệch), thử thêm 7 loại ảnh khác cũng vậy.
   - Chạy: `wsl -d Lovot -- bash -c "gcc -O2 c/xam_mo.c -o /tmp/xam_mo_c && /tmp/xam_mo_c"`.
   - Thời gian trên laptop: đổi xám 0,22 ms, làm mờ 0,51 ms, cả hai 0,73 ms.
@@ -323,9 +331,10 @@ HW = FPGA (khối HLS hoặc DPU). SW = ARM. Đây là **giả thuyết ban đ�
 
 | Khối                          | Chạy ở         | Lý do                                  |
 | ----------------------------- | -------------- | -------------------------------------- |
-| Ảnh xám, làm mờ, thu nhỏ tầng | HW (HLS)       | Lặp trên từng pixel                    |
+| Ảnh xám, làm mờ               | HW (HLS)       | Lặp trên từng pixel                    |
+| Thu nhỏ tầng                  | SW [Chốt]      | ARM chỉ mất khoảng 3,7 ms              |
 | Tìm góc (FAST)                | HW (HLS)       | Lặp trên từng pixel, song song tốt     |
-| Theo dõi điểm (KLT)           | HW nếu còn chỗ | Phép tính đều; thiếu tài nguyên thì SW |
+| Theo dõi điểm (KLT)           | HW [Chốt]      | ARM không kịp 5 ms; đã chạy trên FPGA  |
 | Mô tả ORB + so khớp Hamming   | SW             | Chỉ để nhận lại chỗ cũ, hiếm khi chạy  |
 | Đọc và tích phân IMU          | SW             | Ít dữ liệu                             |
 | Loại điểm sai (RANSAC)        | SW             | Số vòng lặp thay đổi                   |
@@ -360,7 +369,7 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 - Camera và IMU phải có dấu thời gian trên **cùng một đồng hồ**, và phải hiệu chuẩn trước khi dùng.
 - Lúc chưa có robot: dùng bộ dữ liệu EuRoC (camera 20 Hz, IMU 200 Hz).
 - [Chốt, thầy quyết 01/01/2027] Chỉ **1 camera + 1 IMU**, vì số cổng của kit có hạn. Camera **dùng chung** cho nhận mặt và tự đi. Không dùng camera đôi.
-- [Đề xuất, 01/01/2027] Vì dùng chung nên camera cần: **global shutter** (chụp cả hình cùng lúc), ít nhất 1280×800. **Không bắt buộc có màu.** Nghiêng về [OV9281 USB Camera (A), mã 31671](https://www.proe.vn/ov9281-1mp-usb-camera-a), đen trắng, 1.990.000 đ. Chưa mua, chờ thầy đồng ý, chưa thử trên board nào.
+- [Đề xuất, 01/01/2027] Vì dùng chung nên camera cần: **global shutter** (chụp cả hình cùng lúc), ít nhất 1280×800. **Không bắt buộc có màu.** **[Chốt, thầy quyết 02/01/2027] Camera có dây kích chụp:** AR0234 của Kayeton, USB 3.0, bảng so sánh ở phần C của `docs/ke-hoach-chi-tiet.md`. Chưa mua. Trước đó xem [OV9281 USB Camera (A), mã 31671](https://www.proe.vn/ov9281-1mp-usb-camera-a), đen trắng, 1.990.000 đ; các số OV9281 bên dưới là của mẫu này. Chưa mua, chờ thầy đồng ý, chưa thử trên board nào.
   - Thử SFace trên 973 ảnh LFW của 300 người: ảnh màu nhận đúng 98,5%, ảnh đổi sang xám 98,3% (cho nhầm 1%); ở ngưỡng 0,5 là 90,2% và 87,8%. Đăng ký bằng ảnh màu mà nhận bằng ảnh xám thì còn 85,8%, nên phải đăng ký bằng chính camera của robot.
   - Điểm yếu: góc chéo 120 độ, cách 2 m thì mặt chỉ rộng khoảng 33 điểm ảnh.
   - **Thử mặt thu nhỏ (02/01/2027):** đăng ký bằng ảnh gốc, 144 ảnh của 5 người công khai và 300 người lạ trong LFW, SFace, ngưỡng 0,5.
@@ -376,7 +385,7 @@ Khối HW đầu tiên nên tự làm: **đổi ảnh xám + làm mờ**, vì nh
 
   - Vậy với OV9281 đen trắng thì 2 m vẫn nhận được, xa hơn khoảng 2,5 m thì kém nhanh. Không gọi sai tên ai ở mọi cỡ.
   - **Đây là mức đẹp nhất:** ảnh thu nhỏ từ ảnh nét, đủ sáng. Camera thật có nhòe, nhiễu, thiếu sáng nên sẽ kém hơn; phải thử lại bằng camera thật.
-  - IMU: nghiêng về MPU6050 (88.000 đ) để tập, ICM-42688 khi làm robot thật. Chưa mua.
+  - IMU [Đề xuất, 02/01/2027]: module ICM-42688-P loại 8 chân, có chân INT và FSY, khoảng 235.000 đ. Cùng một xung kích đi vào camera và chân FSY thì IMU tự ghi được lúc chụp. Bảng so sánh ở phần C của `docs/ke-hoach-chi-tiet.md`. Chưa mua.
   - Một luồng hình chia hai đường: bản thu nhỏ cho tự đi, bản đủ cỡ để cắt mặt.
   - Tự tính: góc 70 độ, mặt rộng 15 cm, đứng cách 2 m thì mặt rộng khoảng 69 điểm ảnh ở hình rộng 1280, chỉ 34 ở hình rộng 640. Mạng nhận mặt cần ảnh 112×112, nên phải cắt mặt từ hình lớn.
   - Góc càng rộng càng tốt cho tự đi nhưng mặt càng nhỏ.
@@ -449,7 +458,7 @@ Chip Zynq XC7Z020: ARM Cortex-A9 2 nhân 650 MHz + FPGA. Số liệu từ tài l
   3. Thử thêm khối đổi cỡ ảnh, rồi FAST nếu còn chỗ.
 - Code HLS viết cho board này dùng lại được trên KV260, nhưng phải tổng hợp lại và đo lại. Số đo tốc độ trên PYNQ-Z1 không đại diện cho KV260.
 
-- Vivado và Vitis HLS 2024.1 đã cài ở `D:\xilinix` (02/01/2027), chạy thử một khối nhỏ được. Khối đổi xám + làm mờ cho FPGA nằm trong `hls/`, chạy bằng `hls/chay.py`; giả lập mạch giống hệt Python, 3,08 ms.
+- Vivado và Vitis HLS 2024.1 đã cài ở `D:\xilinix` (02/01/2027), chạy thử một khối nhỏ được. Khối đổi xám + làm mờ và khối KLT cho FPGA nằm trong `hls/`, chạy bằng `hls/chay.py` kèm tên khối (`xam_mo` hoặc `klt`); chạy trên board bằng `pynq/thu_xam_mo.ipynb` và `pynq/thu_klt.ipynb`. Bài FPGA nào cũng phải đặt `Clocks.fclk0_mhz = 100` sau khi nạp.
 
 ### Kích thước tối đa (mảng cố định) [Đề xuất]
 

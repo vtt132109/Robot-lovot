@@ -10,7 +10,7 @@
 //   DATAFLOW        cho các khối bên trong chạy cùng lúc
 //   INTERFACE       khối nối với bên ngoài bằng kiểu cổng nào
 //
-// Chạy thử và đổi thành mạch: xem hls/chay.tcl
+// Chạy thử và đổi thành mạch: xem hls/chay.py
 
 #include <hls_stream.h>   // hls::stream: hàng đợi, ai vào trước thì ra trước
 #include "xam_mo.h"

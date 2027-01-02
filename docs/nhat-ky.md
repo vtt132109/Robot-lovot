@@ -48,8 +48,19 @@ Repo công khai: không ghi tên thật người thân, mật khẩu hay địa 
     - Giống hệt Python, 0/307.200 điểm lệch, cả ở bản C lẫn khi giả lập mạch.
     - 3,08 ms mỗi ảnh ở 100 MHz, ARM của board mất 14,2 ms. Mạch chiếm khoảng 7% LUT, 1% DSP (ước lượng).
     - Đã nối với ARM bằng Vivado và tạo được file nạp. Kịp 100 MHz; cỡ thật 4.111 LUT (7,7%), 5 BRAM (3,6%), 3 DSP (1,4%).
-    - Viết sẵn `pynq/thu_xam_mo.ipynb` để chạy 100 lần trên board và so với ARM. Mới thử trên laptop với mạch giả, chưa nạp lên board.
-13. **Tìm camera** chụp cả hình cùng lúc. Nghiêng về AR0234 1920×1200 màu, khoảng 1,47 triệu trên Alibaba, chưa tính thuế. Thầy đã nói camera đen trắng cũng được. Chưa mua.
+    - Viết sẵn `pynq/thu_xam_mo.ipynb` để chạy 100 lần trên board và so với ARM. Mới đầu thử trên laptop với mạch giả.
+    - **Đã chạy trên board thật:** giống hệt Python 100/100 lần, 3,24 ms mỗi ảnh. ARM mất 14,26 ms (C tự viết) và 20,18 ms (OpenCV). Tính cả dọn cache là 3,70 ms, thêm chép ảnh là 7,41 ms.
+    - Lần đầu mạch chỉ chạy ở 62,5 MHz vì Vivado tính sai nhịp gốc của board; đặt lại 100 MHz thì đúng.
+13. **Tìm camera** chụp cả hình cùng lúc. Nghiêng về AR0234 màu, USB 3.0, có dây kích chụp để khớp giờ với IMU, khoảng 2,3 triệu trên Alibaba, chưa tính thuế. Phương án rẻ: OV9281 đen trắng, khoảng 830 nghìn. Thầy đã nói camera đen trắng cũng được. Chưa mua.
+14. **Thầy chốt camera có dây kích chụp** (AR0234 của Kayeton, khoảng 2,3 triệu). IMU đi cùng: đề xuất module ICM-42688-P loại có chân FSY, khoảng 235.000 đ. Chưa mua.
+15. **Theo dõi điểm KLT: từ Python sang SystemC, C rồi FPGA** (`python/klt_nguyen.py`, `systemc/thu_nho.cpp`, `systemc/klt.cpp`, `c/klt.c`, `hls/klt.cpp`)
+    - Đổi sang số nguyên và bớt số lần dời ô: sai số cả đường đi 9,3 cm, bản cũ 9,5 cm.
+    - Bản SystemC giống hệt Python, 562 điểm, 0 số lệch.
+    - Ước lượng trên FPGA 200 MHz: 2,1 đến 2,5 ms mỗi hình, xấu nhất 4,1 ms, mức đề ra 5 ms. Phải xử lý 8 điểm ảnh mỗi nhịp và làm xen kẽ 3 điểm.
+    - Bản C (`c/klt.c`) cũng giống hệt Python. Đo cho 200 điểm: laptop 4,0 đến 4,6 ms, ARM của PYNQ-Z1 108 đến 123 ms, OpenCV trên ARM đó 294 đến 401 ms. Dùng cả 2 nhân thì còn 48 đến 62 ms, vẫn không kịp.
+    - Bản FPGA chạy thật trên PYNQ-Z1: giống hệt Python 150/150 lần, 4,1 đến 5,5 ms ở 100 MHz, chiếm 45% LUT và 78% DSP.
+    - Cho chip KV260: kịp 200 MHz, 21% LUT, 13% DSP, ước 2,1 đến 2,7 ms. Chưa có board để đo.
+    - Đã chốt: dò điểm ở FPGA, thu nhỏ hình ở ARM, giữ bản C để đối chiếu.
 
 ### Vướng mắc và cách xử lý
 
